@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>Jev 自动化对比 · 熊乐写字的地方</title>
+  <meta name="description" content="方案 A：Codex + agent-browser。Codex 负责理解任务、判断下一步和检查结果；agent-browser 负责读取页面并执行点击、输入等操作。">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main><article>
+  <div class="meta">
+  
+  <time datetime="2026-09-20T04:00:00.000Z">2026.09.20</time>
+  
+    <a href="/tags/%E5%BC%80%E5%8F%91%E5%B7%A5%E5%85%B7/">开发工具</a>
+  
+</div>
+
+  <h1>Jev 自动化对比</h1>
+  <div class="content"><p><b>测试方案</b></p>
+<p><b>方案 A：Codex + agent-browser。</b>Codex 负责理解任务、判断下一步和检查结果；agent-browser 负责读取页面并执行点击、输入等操作。本次使用 agent-browser 0.38.1。</p>
+<p><b>方案 B：Codex + jev-ultrafast。</b>采用 <a target="_blank" rel="noopener" href="https://github.com/browser-use/jev-ultrafast">browser-use&#x2F;jev-ultrafast</a> 项目：Jev 根据页面控件候选决定动作、目标及何时结束，由项目执行器操作浏览器；需要输入文字时才调用本地 Codex。本次保留项目原有动作能力，测试版本 1231850a。</p>
+<div class="table-scroll"><table><tr><th>范围 / 难度</th><th>Codex + agent-browser</th><th>Codex + jev-ultrafast</th><th>完成率变化（B 相对 A）</th></tr><tr><td>YouTube</td><td>6/6</td><td>3/6</td><td>下降 50.0%</td></tr></table></div>
+
+<p>Jev 的优势集中在已成功完成的小任务；组合任务暴露了中间步骤遗漏与完成判断问题。Y4 页面达标但以 BLOCKED 结束；Y5&#x2F;Y6 未筛选频道却声明完成，形成两次误报。</p>
+<p>L1＝已定位的单目标操作；L2＝跨菜单或状态的连续操作；L3＝多个子目标组合。每个方向按 L1→L3 排序。</p>
+<p>逐题分析依据本次执行轨迹与独立验收；未做重复测速或单因素对照。A 侧命令数与 Jev 决策数口径不同，不能直接等同；额外检查、调度、页面等待和模型调用均可能影响总耗时。</p>
+<h2 id="YouTube"><a href="#YouTube" class="headerlink" title="YouTube"></a>YouTube</h2><h3 id="Y3-·-打开NASA官方频道｜L1-基础"><a href="#Y3-·-打开NASA官方频道｜L1-基础" class="headerlink" title="Y3 · 打开NASA官方频道｜L1 基础"></a>Y3 · 打开NASA官方频道｜L1 基础</h3><p>从当前 NASA 搜索结果中打开官方 NASA 频道（账号 @NASA），停留在该频道页面。不要订阅、点赞或发评论。</p>
+<p><b>分析：</b>搜索结果已预先打开，Jev 直接点击 NASA 官方频道，1 次点击且无需文字生成，因此很快。agent-browser 额外读取快照和 URL 确认目标，共 4 次命令；本题只证明结果页到频道的导航能力，不包含搜索耗时。</p>
+<h3 id="Y4-·-替换搜索框文字｜L1-基础"><a href="#Y4-·-替换搜索框文字｜L1-基础" class="headerlink" title="Y4 · 替换搜索框文字｜L1 基础"></a>Y4 · 替换搜索框文字｜L1 基础</h3><p>搜索框预填“NASSA”。只替换为“NASA”，不提交、不导航。</p>
+<p><b>分析：</b>Jev 第一次就填对 NASA，且未跳转；一次 DONE 未被执行器接受，随后又重复填了 3 次，触发“连续无变化”停止。4 次文字生成共 26.90 秒，使其反而更慢；失败在完成确认而非文字输入。agent-browser 填写后检查文字和 URL，正常结束。</p>
+<h3 id="Y1-·-搜索NASA｜L2-进阶"><a href="#Y1-·-搜索NASA｜L2-进阶" class="headerlink" title="Y1 · 搜索NASA｜L2 进阶"></a>Y1 · 搜索NASA｜L2 进阶</h3><p>在 YouTube 搜索 NASA，提交搜索并停留在已经显示内容的搜索结果页。不要打开具体视频或频道。</p>
+<p><b>分析：</b>Jev 填写 NASA 并点击搜索，2 次动作完成；12.88 秒中，文字生成占 6.22 秒，已不像纯点击题那样接近秒级。agent-browser 通过回车提交，并读取结果快照和 URL 核对，共 5 次命令；两边均实际进入搜索结果页。</p>
+<h3 id="Y2-·-筛选频道结果｜L2-进阶"><a href="#Y2-·-筛选频道结果｜L2-进阶" class="headerlink" title="Y2 · 筛选频道结果｜L2 进阶"></a>Y2 · 筛选频道结果｜L2 进阶</h3><p>当前是 NASA 的搜索结果页。通过搜索过滤条件，将类型限定为“频道”，等待筛选结果显示。不要打开频道，不要修改关键词。</p>
+<p><b>分析：</b>“筛选”“频道”都有可用候选，Jev 无需文字生成，1.82 秒完成；但实际重复执行了一轮，共 4 次点击，路径仍有冗余。agent-browser 用 6 次命令操作并复查筛选结果；两边都通过，此题的短用时主要来自无需文本生成的直接菜单操作。</p>
+<h3 id="Y5-·-筛选后打开官方频道｜L2-进阶"><a href="#Y5-·-筛选后打开官方频道｜L2-进阶" class="headerlink" title="Y5 · 筛选后打开官方频道｜L2 进阶"></a>Y5 · 筛选后打开官方频道｜L2 进阶</h3><p>从 NASA 搜索结果出发，筛选频道，再打开 @NASA。</p>
+<p><b>分析：</b>Jev 直接点击 NASA 进入官方频道，完全跳过了要求的“频道筛选”，随后误报 DONE。1.09 秒来自少做步骤，不能作为速度优势；agent-browser 先筛选再打开频道，并核对路径与 URL，因此更慢但完整通过。</p>
+<h3 id="Y6-·-从首页完成搜索与导航｜L3-挑战"><a href="#Y6-·-从首页完成搜索与导航｜L3-挑战" class="headerlink" title="Y6 · 从首页完成搜索与导航｜L3 挑战"></a>Y6 · 从首页完成搜索与导航｜L3 挑战</h3><p>从首页开始搜索 NASA，筛选频道，打开 @NASA，不预置搜索结果。</p>
+<p><b>分析：</b>Jev 完成了搜索并进入 NASA 官方频道，但中途跳过频道筛选，仍误报 DONE；文字生成本身就占 6.51 秒。agent-browser 走完“搜索→筛选→官方频道”，共 13 次命令并复查中间状态；Jev 的较短用时不能代表同一完整任务的提速。</p>
+</div>
+</article>
+<nav class="adjacent">
+  <a href="/2026/10/28/%E8%AF%BB-Manus-%E5%B7%A5%E4%BD%9C%E6%A8%A1%E5%BC%8F%E6%9C%89%E6%84%9F/">← 读 Manus 工作模式有感</a>
+  <a href="/2026/08/03/%E5%85%8B%E5%88%B6%E6%98%AF%E4%B8%80%E7%A7%8D%E6%88%98%E7%95%A5/">克制是一种战略 →</a>
+</nav>
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>

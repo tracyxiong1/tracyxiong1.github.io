@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>理解 Skill · 熊乐写字的地方</title>
+  <meta name="description" content="Skill 最近非常火，体感上 Skill 和 Tool/MCP/Agent 有一些能力重叠，深入了解下 Skill 到底是什么，核心回答几个关键问题：">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main><article>
+  <div class="meta">
+  
+  <time datetime="2026-02-05T04:00:00.000Z">2026.02.05</time>
+  
+    <a href="/tags/Agent/">Agent</a>
+  
+</div>
+
+  <h1>理解 Skill</h1>
+  <div class="content"><p>Skill 最近非常火，体感上 Skill 和 Tool&#x2F;MCP&#x2F;Agent 有一些能力重叠，深入了解下 Skill 到底是什么，核心回答几个关键问题：</p>
+<ol>
+<li>Skill 解决了什么问题</li>
+<li>Skill 为什么这么火</li>
+<li>Skill 和 Tool&#x2F;MCP&#x2F;Agent&#x2F;插件有什么区别</li>
+<li>Skill 到底是什么</li>
+<li>如何用好 Skill</li>
+</ol>
+<p><b>Skill 更像是工程解决方案&#x2F;工程抽象</b>：它为“如何表达并交付业务问题的解法”提供了一个新的范式。</p>
+<p>这个范式的关键特点是：</p>
+<ul>
+<li><b>比 agent 轻</b>：很多场景不需要开放式规划，只需要复用成熟 prompt 与规则；</li>
+<li><b>比纯 prompt 强</b>：不仅复用提示词，还复用 policy、验证门禁、兜底策略与工具用法；</li>
+<li><b>更工程化</b>：可版本、可评测、可回滚、可审计；</li>
+<li><b>更节省上下文</b>：通过“渐进性加载&#x2F;渐进式披露（progressive disclosure）”把 token 花在刀刃上。</li>
+</ul>
+<p>下面按 5 个问题把它讲清楚，并结合 Claude 官方文档补充 Skill 的关键机制。</p>
+<hr>
+<h2 id="Skill-是什么？"><a href="#Skill-是什么？" class="headerlink" title="Skill 是什么？"></a>Skill 是什么？</h2><p><b>一句话定义</b>：</p>
+<blockquote>
+<p><b>Skill 是“业务解法的组件化”：把一类任务的最佳实践（prompt + policy + 工具用法 + 质量门禁 + 兜底）封装为可复用、可版本化、可评测的工程资产。</b></p>
+</blockquote>
+<p><b>工程类比</b>：</p>
+<blockquote>
+<p><b>Skill ≈ AI 应用开发里的 </b><code>.vue</code><b> 单文件组件</b>：把“意图（prompt&#x2F;policy）+ 执行（tool&#x2F;workflow）+ 产出约束（quality gates）”聚合在一起，方便复用与治理。</p>
+</blockquote>
+<p>拆开看，一个“像样的 Skill”至少包含：</p>
+<ul>
+<li><b>Prompt（意图表达）</b>：输入如何转成任务指令、输出结构怎么约束</li>
+<li><b>Policy（决策规则）</b>：必须&#x2F;禁止&#x2F;优先&#x2F;降级条件（比 SOP 更决定“稳定做对”）</li>
+<li><b>Tool 使用方式</b>：哪些工具、如何参数化、如何组合</li>
+<li><b>Quality gates（质量门禁&#x2F;证据链）</b>：怎么验证、怎么防幻觉、怎么对账</li>
+<li><b>Fallback（兜底策略）</b>：超时&#x2F;空结果&#x2F;冲突时怎么退、何时必须追问用户</li>
+<li><b>Metadata（治理元信息）</b>：输入输出 schema、权限、预算、观测字段等</li>
+</ul>
+<hr>
+<h2 id="1-1-Skill-的关键特性"><a href="#1-1-Skill-的关键特性" class="headerlink" title="1.1 Skill 的关键特性"></a>1.1 Skill 的关键特性</h2><p>不同团队会用不同实现去做 Skill，但 Claude 的官方设计里，有几个非常“工程味”的特性，值得直接借鉴。</p>
+<h3 id="渐进性加载-渐进式披露（Progressive-Disclosure）"><a href="#渐进性加载-渐进式披露（Progressive-Disclosure）" class="headerlink" title="渐进性加载 &#x2F; 渐进式披露（Progressive Disclosure）"></a>渐进性加载 &#x2F; 渐进式披露（Progressive Disclosure）</h3><p>Claude 的 Skill 设计强调 <b>三层加载</b>，把上下文预算用在“真正需要的指令”上（这也是 Skill 相比把一切塞进 prompt&#x2F;agent 里更轻的原因之一）：</p>
+<ol>
+<li><b>第 1 层：YAML frontmatter（元信息）</b>——始终可见</li>
+</ol>
+<ul>
+<li>只提供“什么时候该用这个 Skill”的最小信息（例如 name&#x2F;description）。</li>
+</ul>
+<ol>
+<li><b>第 2 层：</b><code>SKILL.md</code><b> 正文</b>——需要时加载</li>
+</ol>
+<ul>
+<li>当模型判断该 Skill 与当前任务相关、或用户显式调用时，才加载完整指令。</li>
+</ul>
+<ol>
+<li><b>第 3 层：Supporting files（支持文件）</b>——按需进一步深入</li>
+</ol>
+<ul>
+<li>把大体量参考资料、模板、示例输出、脚本放在独立文件里，需要时再读取。</li>
+</ul>
+<p>这一套机制在 Claude API 的 Agent Skills 文档里也有明确描述（How Skills Are Loaded），并强调它对 context 使用效率的价值。</p>
+<p>参考：</p>
+<ul>
+<li>Claude API：Using Agent Skills with the API（含 “How Skills Are Loaded”）<br><a target="_blank" rel="noopener" href="https://platform.claude.com/docs/en/build-with-claude/skills-guide">https://platform.claude.com/docs/en/build-with-claude/skills-guide</a></li>
+<li>Claude Code：Extend Claude with skills（含“描述常驻、全文按需加载”的说明）<br><a target="_blank" rel="noopener" href="https://code.claude.com/docs/en/skills">https://code.claude.com/docs/en/skills</a></li>
+</ul>
+<h3 id="可组合（Composability）"><a href="#可组合（Composability）" class="headerlink" title="可组合（Composability）"></a>可组合（Composability）</h3><p>Claude 的 Skill 设计鼓励同时加载多个 Skill，让它们“叠加生效”，而不是互相覆盖。官方指南也明确提到：</p>
+<ul>
+<li>“Claude can load multiple skills simultaneously”，你的 Skill 不应假设自己是唯一能力。</li>
+</ul>
+<p>（见《The Complete Guide to Building Skills for Claude》PDF 的 Fundamentals &#x2F; Composability。）</p>
+<p>PDF：<br><a target="_blank" rel="noopener" href="https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf">https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf</a></p>
+<h3 id="可移植（Portability）与多表面一致性"><a href="#可移植（Portability）与多表面一致性" class="headerlink" title="可移植（Portability）与多表面一致性"></a>可移植（Portability）与多表面一致性</h3><p>官方强调 Skill 作为“文件夹 + 入口 <code>SKILL.md</code>”的打包方式，可以跨不同运行表面复用：</p>
+<ul>
+<li>Claude.ai &#x2F; Claude Code &#x2F; Claude API（只要环境能力匹配）。</li>
+</ul>
+<p>这也是为什么 Skill 很像“组件&#x2F;包”：它不是一次性的对话内容，而是可迁移资产。</p>
+<h3 id="调用控制（谁能触发、何时触发）"><a href="#调用控制（谁能触发、何时触发）" class="headerlink" title="调用控制（谁能触发、何时触发）"></a>调用控制（谁能触发、何时触发）</h3><p>Claude Code 的技能体系提供了非常工程化的“触发治理”能力：</p>
+<ul>
+<li><code>disable-model-invocation: true</code>：只允许用户手动触发（适合 deploy&#x2F;commit 等有副作用动作）</li>
+<li><code>user-invocable: false</code>：只允许模型在合适时机隐式加载（适合背景知识）</li>
+</ul>
+<p>这让 Skill 可以同时覆盖两类场景：</p>
+<ul>
+<li><b>Reference（知识&#x2F;规范）</b>：让模型在写代码&#x2F;写文档时自动遵循</li>
+<li><b>Task（动作&#x2F;流程）</b>：明确由人来点火执行</li>
+</ul>
+<p>参考：<br><a target="_blank" rel="noopener" href="https://code.claude.com/docs/en/skills#control-who-invokes-a-skill">https://code.claude.com/docs/en/skills#control-who-invokes-a-skill</a></p>
+<h3 id="权限与工具约束（Safety-by-construction）"><a href="#权限与工具约束（Safety-by-construction）" class="headerlink" title="权限与工具约束（Safety by construction）"></a>权限与工具约束（Safety by construction）</h3><p>Claude Code 还支持在 Skill 级别限制可用工具：</p>
+<ul>
+<li><code>allowed-tools: Read, Grep</code> 之类，让某些 Skill 天生只读、不可改写。</li>
+</ul>
+<p>参考：<br><a target="_blank" rel="noopener" href="https://code.claude.com/docs/en/skills#restrict-tool-access">https://code.claude.com/docs/en/skills#restrict-tool-access</a></p>
+<hr>
+<h2 id="没有-Skill-之前，LLM-应用在「工程交付」上卡在哪"><a href="#没有-Skill-之前，LLM-应用在「工程交付」上卡在哪" class="headerlink" title="没有 Skill 之前，LLM 应用在「工程交付」上卡在哪"></a>没有 Skill 之前，LLM 应用在「工程交付」上卡在哪</h2><p>在 Skill 之前，团队通常用三种方式表达“业务解法”：</p>
+<ol>
+<li><b>纯对话&#x2F;纯 prompt</b>：靠提示词与上下文临场发挥</li>
+<li><b>Agent-first</b>：做一个能规划、能调用工具、能迭代的 agent</li>
+<li><b>Workflow-first（如 Coze）</b>：把流程画成 DAG&#x2F;节点图</li>
+</ol>
+<p>它们都能做事，但在工程化交付上常见的痛点几乎一致：</p>
+<h3 id="2-1-可靠性问题：一次成功-≠-可规模化成功"><a href="#2-1-可靠性问题：一次成功-≠-可规模化成功" class="headerlink" title="2.1 可靠性问题：一次成功 ≠ 可规模化成功"></a>2.1 可靠性问题：一次成功 ≠ 可规模化成功</h3><ul>
+<li>同类输入多跑几次，路径&#x2F;结果差异大</li>
+<li>换人、换模型、换环境，效果明显漂移</li>
+</ul>
+<h3 id="2-2-治理问题：难评测、难审计、难回滚"><a href="#2-2-治理问题：难评测、难审计、难回滚" class="headerlink" title="2.2 治理问题：难评测、难审计、难回滚"></a>2.2 治理问题：难评测、难审计、难回滚</h3><ul>
+<li>规则散落在 prompt、代码、节点配置里</li>
+<li>缺乏统一的质量门禁与证据链口径</li>
+<li>出问题很难定位是“策略问题还是执行问题”</li>
+</ul>
+<h3 id="2-3-组织问题：知识沉淀成本高"><a href="#2-3-组织问题：知识沉淀成本高" class="headerlink" title="2.3 组织问题：知识沉淀成本高"></a>2.3 组织问题：知识沉淀成本高</h3><ul>
+<li>最佳实践停留在个人手感</li>
+<li>复用靠 copy&#x2F;paste，版本不可控</li>
+</ul>
+<h3 id="2-4-复杂度错配：很多业务场景不需要“重型-agent”"><a href="#2-4-复杂度错配：很多业务场景不需要“重型-agent”" class="headerlink" title="2.4 复杂度错配：很多业务场景不需要“重型 agent”"></a>2.4 复杂度错配：很多业务场景不需要“重型 agent”</h3><p>不少任务本质上是：</p>
+<ul>
+<li>明确的输入输出</li>
+<li>稳定的数据源与工具链</li>
+<li>固定结构的产出</li>
+</ul>
+<p>这类任务用“强自主 agent”往往会带来多余的：</p>
+<ul>
+<li>不确定性（路径漂移）</li>
+<li>成本波动（探索性调用）</li>
+<li>评测困难（行为隐式化）</li>
+</ul>
+<p>所以才会出现一个很现实的工程诉求：</p>
+<blockquote>
+<p><b>我们需要一种比 agent 更轻、但又比纯 prompt 更可治理的表达方式。</b></p>
+</blockquote>
+<hr>
+<h2 id="Skill-是怎么解决这些问题的？（把“业务解法”工程化）"><a href="#Skill-是怎么解决这些问题的？（把“业务解法”工程化）" class="headerlink" title="Skill 是怎么解决这些问题的？（把“业务解法”工程化）"></a>Skill 是怎么解决这些问题的？（把“业务解法”工程化）</h2><p>Skill 的核心做法可以概括为两句话：</p>
+<ol>
+<li><b>把隐性经验显式化</b>：把“手感”变成 SOP&#x2F;policy&#x2F;gates&#x2F;fallback 的文字与规则</li>
+<li><b>把一次性对话资产化</b>：让它能被版本化、评审、评测、复用</li>
+</ol>
+<p>对应到上面的痛点，Skill 的对症下药是：</p>
+<h3 id="3-1-对可靠性：用-policy-gates-收敛不确定性"><a href="#3-1-对可靠性：用-policy-gates-收敛不确定性" class="headerlink" title="3.1 对可靠性：用 policy + gates 收敛不确定性"></a>3.1 对可靠性：用 policy + gates 收敛不确定性</h3><ul>
+<li>明确“必须满足什么条件才算合格”（质量门禁）</li>
+<li>明确“冲突怎么仲裁、失败怎么降级”（兜底规则）</li>
+</ul>
+<h3 id="3-2-对治理：把质量合同从实现里抬出来"><a href="#3-2-对治理：把质量合同从实现里抬出来" class="headerlink" title="3.2 对治理：把质量合同从实现里抬出来"></a>3.2 对治理：把质量合同从实现里抬出来</h3><ul>
+<li>不把关键规则藏在黑盒代码或 agent 行为里</li>
+<li>让规则成为显式资产：可 review、可 diff、可回滚</li>
+</ul>
+<h3 id="3-3-对复用：把-prompt-从“文本”升级为“组件”"><a href="#3-3-对复用：把-prompt-从“文本”升级为“组件”" class="headerlink" title="3.3 对复用：把 prompt 从“文本”升级为“组件”"></a>3.3 对复用：把 prompt 从“文本”升级为“组件”</h3><p>复用的不只是 prompt 模板，而是一整包：</p>
+<ul>
+<li>prompt + policy + 工具用法 + 验证 + 兜底</li>
+</ul>
+<h3 id="3-4-对成本与上下文：用“渐进性加载”做-context-预算管理"><a href="#3-4-对成本与上下文：用“渐进性加载”做-context-预算管理" class="headerlink" title="3.4 对成本与上下文：用“渐进性加载”做 context 预算管理"></a>3.4 对成本与上下文：用“渐进性加载”做 context 预算管理</h3><ul>
+<li>让“description（可用技能目录）”常驻</li>
+<li>让“详细说明&#x2F;参考材料”按需加载</li>
+</ul>
+<p>这会显著降低“把一切都写进 system prompt”的膨胀问题。</p>
+<h3 id="3-5-对复杂度：用“轻型执行器（静态-半静态）”跑成熟-SOP"><a href="#3-5-对复杂度：用“轻型执行器（静态-半静态）”跑成熟-SOP" class="headerlink" title="3.5 对复杂度：用“轻型执行器（静态&#x2F;半静态）”跑成熟 SOP"></a>3.5 对复杂度：用“轻型执行器（静态&#x2F;半静态）”跑成熟 SOP</h3><p>你可以把 Skill 跑在：</p>
+<ul>
+<li><b>静态 Agent（SOP 执行器）</b>：路径受限、确定性高、成本稳定</li>
+<li><b>动态 Agent</b>：需要探索时再放开</li>
+</ul>
+<hr>
+<h2 id="Skill-和其他概念怎么对比？（一句话抓本质）"><a href="#Skill-和其他概念怎么对比？（一句话抓本质）" class="headerlink" title="Skill 和其他概念怎么对比？（一句话抓本质）"></a>Skill 和其他概念怎么对比？（一句话抓本质）</h2><p>很多概念表面上都在“让模型接入外部能力”，但分工不同：</p>
+<ul>
+<li><b>MCP</b>：解决“怎么接进来”（标准化接入、互操作）</li>
+<li><b>Tool</b>：解决“怎么被调用”（最小可调用单元、schema、错误边界）</li>
+<li><b>Workflow</b>：解决“怎么按确定流程跑”（节点&#x2F;DAG，强显式）</li>
+<li><b>Agent</b>：解决“怎么在运行时规划与执行”（更自主、更动态）</li>
+<li><b>Skill</b>：解决“怎么稳定地把某类任务做对”（任务级最佳实践资产）</li>
+</ul>
+<p>更工程化一点的对比：</p>
+<div class="table-scroll"><table><tr><th>概念</th><th>更像什么</th><th>主要解决</th><th>典型代价/局限</th></tr><tr><td>MCP</td><td>连接协议</td><td>互操作、接入成本</td><td>不定义“怎么用对”</td></tr><tr><td>Tool</td><td>函数/API</td><td>可调用、可测试边界</td><td>不提供任务级策略</td></tr><tr><td>Workflow</td><td>DAG/流水线</td><td>确定性流程、可视化编排</td><td>灵活性受限、平台耦合</td></tr><tr><td>Agent</td><td>运行时执行体</td><td>端到端完成目标</td><td>不确定性、成本/评测难</td></tr><tr><td>Skill</td><td>任务组件/Playbook</td><td>稳定做对、可治理复用</td><td>需要沉淀与维护</td></tr></table></div>
+
+<hr>
+<h2 id="LLM-应用的推荐架构：MCP、tool、A2A、skill、workflow-怎么摆？"><a href="#LLM-应用的推荐架构：MCP、tool、A2A、skill、workflow-怎么摆？" class="headerlink" title="LLM 应用的推荐架构：MCP、tool、A2A、skill、workflow 怎么摆？"></a>LLM 应用的推荐架构：MCP、tool、A2A、skill、workflow 怎么摆？</h2><p>这一节之外，我再补一个“实现落地视角”：<b>Skill 作为工程方案，最终一定要落到某个运行时&#x2F;工具链里</b>。这里用 OpenCode 的实现做一个很具体的例子（它兼容 Anthropic&#x2F;Claude 的 Agent Skills 思路，且把“按需加载+权限治理”做得很显式）。</p>
+<p>这一节给一个“能落地”的架构视图。先把几个词的责任边界讲清：</p>
+<ul>
+<li><b>MCP</b>：负责把外部系统变成标准化端口（连接资产）</li>
+<li><b>Tool</b>：把能力做成可测试的最小单元（工具资产）</li>
+<li><b>Skill</b>：把业务解法做成可治理的组件（任务资产）</li>
+<li><b>Workflow</b>：把确定性强的 SOP 显式固化（可视化&#x2F;可控）</li>
+<li><b>A2A（Agent-to-Agent）</b>：多智能体协作协议&#x2F;模式（分工、并行、仲裁）</li>
+</ul>
+<p>A2A 的位置要特别注意：它更偏“协作与运行机制”，不是任务资产本身。</p>
+<blockquote>
+<p>读图方式：MCP 把外部系统接进来；tool 把能力做成可测试单元；Skill&#x2F;Workflow 是“任务资产”；A2A 让多个 agent 分工协作；Orchestrator 负责调度与仲裁。</p>
+</blockquote>
+<hr>
+<h2 id="Skill-具体如何实现：以-OpenCode（opencode-ai）为例（Skill-本质上也是一种-Tool）"><a href="#Skill-具体如何实现：以-OpenCode（opencode-ai）为例（Skill-本质上也是一种-Tool）" class="headerlink" title="Skill 具体如何实现：以 OpenCode（opencode.ai）为例（Skill 本质上也是一种 Tool）"></a>Skill 具体如何实现：以 OpenCode（opencode.ai）为例（Skill 本质上也是一种 Tool）</h2><p>你这个观察很关键：<b>在 OpenCode 的实现里，“Skill 的加载机制”本质上就是一个内置 tool</b>。</p>
+<ul>
+<li>OpenCode 会把“可用 skill 列表（name + description）”写进 <code>skill</code> tool 的描述里</li>
+<li>当 agent 需要某个技能时，会通过调用 <code>skill({ name: &quot;...&quot; })</code> 来把完整 <code>SKILL.md</code> 注入上下文</li>
+</ul>
+<p>下面给几段<b>可直接参考的代码&#x2F;配置片段</b>（来自 OpenCode 文档描述的结构与调用形态）：</p>
+<p><b>1）一个最小 Skill 目录（项目内）</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">.opencode/skills/git-release/</span><br><span class="line">  SKILL.md</span><br></pre></td></tr></table></figure>
+
+<p><b>2）最小 </b><code>SKILL.md</code><b>（YAML frontmatter + 指令）</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">---</span><br><span class="line">name: git-release</span><br><span class="line">description: Create consistent releases and changelogs</span><br><span class="line">license: MIT</span><br><span class="line">compatibility: opencode</span><br><span class="line">metadata:</span><br><span class="line">  audience: maintainers</span><br><span class="line">  workflow: github</span><br><span class="line">---</span><br><span class="line"></span><br><span class="line">## What I do</span><br><span class="line">- Draft release notes from merged PRs</span><br><span class="line">- Propose a version bump</span><br><span class="line">- Provide a copy-pasteable `gh release create` command</span><br><span class="line"></span><br><span class="line">## When to use me</span><br><span class="line">Use this when you are preparing a tagged release.</span><br><span class="line">Ask clarifying questions if the target versioning scheme is unclear.</span><br></pre></td></tr></table></figure>
+
+<p><b>3）OpenCode 运行时如何“看见”技能（tool 描述里的目录）</b></p>
+<p>文档说明 <code>skill</code> tool 的描述会列出可用技能（只含 name&#x2F;description），形态类似：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">&lt;available_skills&gt;</span><br><span class="line">  &lt;skill&gt;</span><br><span class="line">    &lt;name&gt;git-release&lt;/name&gt;</span><br><span class="line">    &lt;description&gt;Create consistent releases and changelogs&lt;/description&gt;</span><br><span class="line">  &lt;/skill&gt;</span><br><span class="line">&lt;/available_skills&gt;</span><br></pre></td></tr></table></figure>
+
+<p><b>4）加载 Skill 的调用（这就是 OpenCode 的“Skill Tool”）</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">skill(&#123;</span><br><span class="line">  name: &quot;git-release&quot;</span><br><span class="line">&#125;)</span><br></pre></td></tr></table></figure>
+
+<p>所以从实现角度看：</p>
+<p>&gt; <b>Skill（作为资产）≠ Tool（作为能力）</b>，但在 OpenCode 里存在一个 <b>Skill Tool（作为加载器）</b>。<br>&gt; 它是一个“元工具（meta-tool）”：不直接完成业务动作，而是把一份可复用指令&#x2F;资源按需加载进来。</p>
+<p>这个区分能解释一个常见误解：</p>
+<ul>
+<li>业务里的 tool 往往是“查库&#x2F;抓取&#x2F;画图&#x2F;发消息”等外部能力</li>
+<li>OpenCode 的 <code>skill</code> tool 则是“加载指令&#x2F;模板&#x2F;脚本”的机制型工具</li>
+</ul>
+<p>OpenCode 的官方文档把 Skill（Agent Skills）定义得非常工程化：</p>
+<ul>
+<li><b>形态</b>：一个文件夹 + 入口 <code>SKILL.md</code></li>
+<li><b>发现</b>：从项目与全局多个目录扫描（并向上 walk 到 git worktree）</li>
+<li><b>加载</b>：先暴露“目录（name + description）”，需要时再按名称加载全文（on-demand）</li>
+<li><b>治理</b>：权限（allow&#x2F;deny&#x2F;ask）、按 agent 覆盖、甚至可以彻底禁用 skill tool</li>
+</ul>
+<p>这些点对“业务里如何用好 Skill”有直接启发。</p>
+<h3 id="6-1-目录结构与发现机制（Project-vs-Global）"><a href="#6-1-目录结构与发现机制（Project-vs-Global）" class="headerlink" title="6.1 目录结构与发现机制（Project vs Global）"></a>6.1 目录结构与发现机制（Project vs Global）</h3><p>OpenCode 约定“一 skill 一目录”，并支持多种兼容路径（项目&#x2F;全局都有）：</p>
+<ul>
+<li>Project：<code>.opencode/skills/&lt;name&gt;/SKILL.md</code></li>
+<li>Global：<code>~/.config/opencode/skills/&lt;name&gt;/SKILL.md</code></li>
+<li>同时兼容 Claude 风格：<code>.claude/skills/&lt;name&gt;/SKILL.md</code>、<code>~/.claude/skills/&lt;name&gt;/SKILL.md</code></li>
+</ul>
+<p>并且在项目内会<b>从当前工作目录向上回溯到 git worktree</b>，沿途发现匹配的 <code>skills/*/SKILL.md</code>（对 monorepo、分包自治特别友好）。</p>
+<p>来源：OpenCode Agent Skills 文档（Place files &#x2F; Understand discovery）<br><a target="_blank" rel="noopener" href="https://opencode.ai/docs/skills/">https://opencode.ai/docs/skills/</a></p>
+<h3 id="6-2-Frontmatter：把“可治理元信息”做成第一等公民"><a href="#6-2-Frontmatter：把“可治理元信息”做成第一等公民" class="headerlink" title="6.2 Frontmatter：把“可治理元信息”做成第一等公民"></a>6.2 Frontmatter：把“可治理元信息”做成第一等公民</h3><p>OpenCode 要求每个 <code>SKILL.md</code> 以 YAML frontmatter 开头，并且明确只识别少量字段：</p>
+<ul>
+<li><code>name</code>（必填，且必须与目录名一致，符合正则 <code>^[a-z0-9]+(-[a-z0-9]+)*$</code>）</li>
+<li><code>description</code>（必填，1–1024 字符，越具体越利于自动选择）</li>
+<li>以及可选的 <code>metadata</code>（string map）等</li>
+</ul>
+<p>这其实就是把“Skill 的组件 API”固定下来：<b>名字&#x2F;描述是索引与调度的基础，metadata 是治理与运营的入口</b>。</p>
+<p>来源：OpenCode Agent Skills 文档（Write frontmatter &#x2F; Validate names）<br><a target="_blank" rel="noopener" href="https://opencode.ai/docs/skills/">https://opencode.ai/docs/skills/</a></p>
+<h3 id="6-3-按需加载：技能目录常驻，全文按需注入"><a href="#6-3-按需加载：技能目录常驻，全文按需注入" class="headerlink" title="6.3 按需加载：技能目录常驻，全文按需注入"></a>6.3 按需加载：技能目录常驻，全文按需注入</h3><p>OpenCode 的实现很贴合我们前文讲的“渐进性加载”：</p>
+<ul>
+<li>运行时会在 <code>skill</code> 工具的描述里列出所有可用技能（只含 name + description）</li>
+<li>需要加载某个技能时，agent 调用：<code>skill({ name: &quot;git-release&quot; })</code></li>
+<li>被加载后，Skill 的完整内容才进入上下文</li>
+</ul>
+<p>这等价于把“技能发现”与“技能注入”分开，既省 token，又便于审计“某次任务到底加载了哪些技能”。</p>
+<p>来源：OpenCode Agent Skills 文档（Recognize tool description）<br><a target="_blank" rel="noopener" href="https://opencode.ai/docs/skills/">https://opencode.ai/docs/skills/</a></p>
+<h3 id="6-4-权限：allow-deny-ask-的-pattern-化治理"><a href="#6-4-权限：allow-deny-ask-的-pattern-化治理" class="headerlink" title="6.4 权限：allow&#x2F;deny&#x2F;ask 的 pattern 化治理"></a>6.4 权限：allow&#x2F;deny&#x2F;ask 的 pattern 化治理</h3><p>OpenCode 很强调 Skill 的权限治理（这点在企业里尤其关键）：</p>
+<p><code>opencode.json</code><b> 示例：全局 skill 权限（pattern 匹配）</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  &quot;permission&quot;: &#123;</span><br><span class="line">    &quot;skill&quot;: &#123;</span><br><span class="line">      &quot;*&quot;: &quot;allow&quot;,</span><br><span class="line">      &quot;pr-review&quot;: &quot;allow&quot;,</span><br><span class="line">      &quot;internal-*&quot;: &quot;deny&quot;,</span><br><span class="line">      &quot;experimental-*&quot;: &quot;ask&quot;</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><b>按 agent 覆盖权限（内置 agent）</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  &quot;agent&quot;: &#123;</span><br><span class="line">    &quot;plan&quot;: &#123;</span><br><span class="line">      &quot;permission&quot;: &#123;</span><br><span class="line">        &quot;skill&quot;: &#123;</span><br><span class="line">          &quot;internal-*&quot;: &quot;allow&quot;</span><br><span class="line">        &#125;</span><br><span class="line">      &#125;</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><b>彻底禁用 </b><code>skill</code><b> 工具（让某个 agent 根本看不到技能目录）</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  &quot;agent&quot;: &#123;</span><br><span class="line">    &quot;plan&quot;: &#123;</span><br><span class="line">      &quot;tools&quot;: &#123;</span><br><span class="line">        &quot;skill&quot;: false</span><br><span class="line">      &#125;</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>你可以在 <code>opencode.json</code> 里用 pattern 配置 skill 权限：<ul>
+<li><code>allow</code>：直接加载</li>
+<li><code>deny</code>：对 agent 隐藏并拒绝</li>
+<li><code>ask</code>：加载前弹窗确认</li>
+</ul>
+</li>
+</ul>
+<p>并支持：</p>
+<ul>
+<li><b>按 agent 覆盖权限</b>（某个 agent 允许内部技能，另一个不允许）</li>
+<li><b>彻底禁用 skill tool</b>（让特定 agent 根本看不到 <code>&lt;available_skills&gt;</code>）</li>
+</ul>
+<p>这套机制对应到业务里，就是“把风险控制从提示词层前移到系统配置层”。</p>
+<p>来源：OpenCode Agent Skills 文档（Configure permissions &#x2F; Override per agent &#x2F; Disable the skill tool）<br><a target="_blank" rel="noopener" href="https://opencode.ai/docs/skills/">https://opencode.ai/docs/skills/</a></p>
+<hr>
+<h2 id="业务中如何用好-Skill：一套可落地的实践清单"><a href="#业务中如何用好-Skill：一套可落地的实践清单" class="headerlink" title="业务中如何用好 Skill：一套可落地的实践清单"></a>业务中如何用好 Skill：一套可落地的实践清单</h2><p>如果把 Skill 当成“业务解法组件”，真正用好通常靠两件事：<b>治理</b>与<b>渐进演进</b>。</p>
+<h3 id="7-1-先分类：Reference-Skill-vs-Task-Skill"><a href="#7-1-先分类：Reference-Skill-vs-Task-Skill" class="headerlink" title="7.1 先分类：Reference Skill vs Task Skill"></a>7.1 先分类：Reference Skill vs Task Skill</h3><p>借鉴 Claude Code 的划分（Reference content vs Task content）：</p>
+<p><b>Claude Code：Task skill（建议手动触发）示例</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">---</span><br><span class="line">name: deploy</span><br><span class="line">description: Deploy the application to production</span><br><span class="line">disable-model-invocation: true</span><br><span class="line">---</span><br><span class="line"></span><br><span class="line">Deploy $ARGUMENTS to production:</span><br><span class="line"></span><br><span class="line">1. Run the test suite</span><br><span class="line">2. Build the application</span><br><span class="line">3. Push to the deployment target</span><br><span class="line">4. Verify the deployment succeeded</span><br></pre></td></tr></table></figure>
+
+<p><b>Claude Code：Reference skill（让模型自动遵循）示例</b></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">---</span><br><span class="line">name: api-conventions</span><br><span class="line">description: API design patterns for this codebase</span><br><span class="line">---</span><br><span class="line"></span><br><span class="line">When writing API endpoints:</span><br><span class="line">- Use RESTful naming conventions</span><br><span class="line">- Return consistent error formats</span><br><span class="line">- Include request validation</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><b>Reference Skill（规范&#x2F;知识）</b>：默认可被模型自动加载，帮助输出一致性（例如 API 规范、品牌指南、写作风格）</li>
+<li><b>Task Skill（动作&#x2F;流程）</b>：强副作用或强流程控制，建议只允许人工触发（例如发布、提单、发公告）</li>
+</ul>
+<p>这样你就能把“何时自动触发”治理清楚，而不是把所有技能都交给模型自由决定。</p>
+<p>来源：Claude Code Skills 文档（Types of skill content &#x2F; invocation control）<br><a target="_blank" rel="noopener" href="https://code.claude.com/docs/en/skills">https://code.claude.com/docs/en/skills</a></p>
+<h3 id="7-2-以“渐进性加载”组织-Skill-内容：短入口-长参考"><a href="#7-2-以“渐进性加载”组织-Skill-内容：短入口-长参考" class="headerlink" title="7.2 以“渐进性加载”组织 Skill 内容：短入口 + 长参考"></a>7.2 以“渐进性加载”组织 Skill 内容：短入口 + 长参考</h3><p>实践里最容易犯的错误是把所有东西都堆到 <code>SKILL.md</code> 里。</p>
+<p>更推荐的结构（对应 progressive disclosure）：</p>
+<ul>
+<li><code>SKILL.md</code>：只放“任务边界 + 关键规则 + 导航”</li>
+<li><code>reference.md</code> &#x2F; <code>examples/</code>：放大体量知识与样例</li>
+<li><code>scripts/validate.*</code>：把关键门禁脚本化（能自动跑就别只写自然语言）</li>
+</ul>
+<p>这样既省上下文，也更利于版本 diff 和评审。</p>
+<h3 id="7-3-像管代码一样管-Skill：命名、Owner、版本与回归"><a href="#7-3-像管代码一样管-Skill：命名、Owner、版本与回归" class="headerlink" title="7.3 像管代码一样管 Skill：命名、Owner、版本与回归"></a>7.3 像管代码一样管 Skill：命名、Owner、版本与回归</h3><p>这里补一个“版本化”的 <b>Claude API</b> 侧代码片段（说明为什么建议生产环境 pin 版本）。Claude 的 Agent Skills API 支持对 skill 指定 <code>version</code>：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"># container 里指定 Skills，并 pin 到固定版本（示意）</span><br><span class="line">container = &#123;</span><br><span class="line">  &quot;skills&quot;: [</span><br><span class="line">    &#123;</span><br><span class="line">      &quot;type&quot;: &quot;custom&quot;,</span><br><span class="line">      &quot;skill_id&quot;: &quot;skill_example&quot;,</span><br><span class="line">      &quot;version&quot;: &quot;EXAMPLE_VERSION&quot;  # 固定版本</span><br><span class="line">    &#125;</span><br><span class="line">  ]</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">response = client.beta.messages.create(</span><br><span class="line">  model=&quot;claude-opus-4-6&quot;,</span><br><span class="line">  max_tokens=4096,</span><br><span class="line">  betas=[&quot;code-execution-2025-08-25&quot;, &quot;skills-2025-10-02&quot;],</span><br><span class="line">  container=container,</span><br><span class="line">  messages=[&#123;&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Use our financial analysis skill.&quot;&#125;],</span><br><span class="line">  tools=[&#123;&quot;type&quot;: &quot;code_execution_20250825&quot;, &quot;name&quot;: &quot;code_execution&quot;&#125;]</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>开发期也可以用 <code>version: &quot;latest&quot;</code> 快速迭代，但上线后建议 pin 版本并做回归。</p>
+<ul>
+<li><b>命名空间</b>：建议用前缀分组（<code>finance-<em></code>、<code>docs-</em></code>、<code>internal-<em></code>、<code>exp-</em></code>）</li>
+<li><b>Owner 机制</b>：每个 Skill 必须有维护人（否则很快腐化）</li>
+<li><b>版本策略</b>：<ul>
+<li>研发期用 <code>latest</code></li>
+<li>生产环境 pin 版本（Claude API 本身也支持 skill version pin）</li>
+</ul>
+</li>
+<li><b>回归评测</b>：为每个 Skill 维护一组 golden prompts + checks（结构&#x2F;引用&#x2F;字段完整性）</li>
+</ul>
+<h3 id="7-4-把权限当“第一层架构”：默认-deny，逐步放开"><a href="#7-4-把权限当“第一层架构”：默认-deny，逐步放开" class="headerlink" title="7.4 把权限当“第一层架构”：默认 deny，逐步放开"></a>7.4 把权限当“第一层架构”：默认 deny，逐步放开</h3><p>很多企业落地失败不是因为 Skill 不好，而是因为“默认全开”导致风险外溢。</p>
+<p>推荐策略：</p>
+<ul>
+<li>默认 <code>deny</code> 或 <code>ask</code></li>
+<li>只对低风险 Reference Skill 默认 <code>allow</code></li>
+<li>对有副作用的 Task Skill 强制人工触发（或严格 allow-tools）</li>
+</ul>
+<p>OpenCode 的 <code>allow/deny/ask</code> pattern 是一个非常好的可落地范式。</p>
+<h3 id="7-5-让-Skill-与工具-MCP-解耦：Skill-做策略，Tool-MCP-做能力"><a href="#7-5-让-Skill-与工具-MCP-解耦：Skill-做策略，Tool-MCP-做能力" class="headerlink" title="7.5 让 Skill 与工具&#x2F;MCP 解耦：Skill 做策略，Tool&#x2F;MCP 做能力"></a>7.5 让 Skill 与工具&#x2F;MCP 解耦：Skill 做策略，Tool&#x2F;MCP 做能力</h3><p>最后回到本文主线：</p>
+<ul>
+<li>MCP&#x2F;tool 负责“能调用”</li>
+<li>Skill 负责“怎么稳定用好”</li>
+</ul>
+<p>当你把 Skill 写成策略与门禁，而不是把逻辑全塞进一个大 tool 里，你的系统会：</p>
+<ul>
+<li>更可组合</li>
+<li>更可观测</li>
+<li>更易演进</li>
+</ul>
+<hr>
+<h2 id="结语：Skill-的价值，是把“业务解法”从口口相传变成工程资产"><a href="#结语：Skill-的价值，是把“业务解法”从口口相传变成工程资产" class="headerlink" title="结语：Skill 的价值，是把“业务解法”从口口相传变成工程资产"></a>结语：Skill 的价值，是把“业务解法”从口口相传变成工程资产</h2><p>如果用一句话收尾：</p>
+<blockquote>
+<p><b>Skill 让 LLM 应用从“写提示词”升级为“写组件”：更轻、更稳、更可治理。</b></p>
+</blockquote>
+</div>
+</article>
+<nav class="adjacent">
+  <a href="/2026/03/04/AI-%E4%BA%A7%E5%93%81%E5%AE%9A%E4%BB%B7%E7%AD%96%E7%95%A5%E6%B5%85%E6%9E%90/">← AI 产品定价策略浅析</a>
+  <a href="/2026/01/23/%E4%BD%BF%E7%94%A8-AI-Coding-%E4%B8%80%E4%BA%9B%E6%8A%80%E5%B7%A7/">使用 AI Coding 一些技巧 →</a>
+</nav>
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>

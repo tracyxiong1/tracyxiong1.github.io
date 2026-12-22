@@ -1,15 +1,171 @@
-<!DOCTYPE html><html lang="zh-Hans"><head><meta charset="utf-8"><meta name="X-UA-Compatible" content="IE=edge"><title> 熊乐写字的地方</title><meta name="description" content="A Blog Powered By Hexo"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/css/apollo.css"><link rel="search" type="application/opensearchdescription+xml" href="https://tracyxiong1.github.io/atom.xml" title="熊乐写字的地方"></head><body><div class="wrap"><header><a href="/" class="logo-link"><img src="/favicon.png" alt="logo"></a><ul class="nav nav-list"><li class="nav-list-item"><a href="/" target="_self" class="nav-list-link active">BLOG</a></li><li class="nav-list-item"><a href="/archives/" target="_self" class="nav-list-link">ARCHIVE</a></li><li class="nav-list-item"><a href="https://github.com/tracyxiong1" target="_blank" class="nav-list-link">GITHUB</a></li></ul></header><main class="container"><ul class="home post-list"><li class="post-list-item"><article class="post-block"><h2 class="post-title"><a href="/2018/06/09/minipack-源码解析/" class="post-title-link">minipack 源码解析</a></h2><div class="post-info">Jun 9, 2018</div><div class="post-content"><h1 id="minipack-是什么"><a href="#minipack-是什么" class="headerlink" title="minipack 是什么"></a>minipack 是什么</h1><blockquote>
-<p> A simplified example of a modern module bundler written in JavaScript</p>
-</blockquote>
-<p>正如 <a href="https://github.com/ronami/minipack" target="_blank" rel="noopener">github</a> 介绍，这是一个用 JavaScript 编写的现代模块构建工具的简化示例。</p>
-<p>作为一名 FE, 平时可能会使用 Webpack/Browserify/Rollup/Parcel 等构建工具。了解这些构建工具的工作原理可以帮助我们更好地决定编写代码的方式，所以了解他们的工作原理还是很有必要的。</p>
-<p>本文将围绕 minipack 的源码来分析如何实现一个 module bundlers.</p></div><a href="/2018/06/09/minipack-源码解析/" class="read-more">...more</a></article></li><li class="post-list-item"><article class="post-block"><h2 class="post-title"><a href="/2018/04/30/记一次微信小程序开发过程/" class="post-title-link">记一次微信小程序开发过程</a></h2><div class="post-info">Apr 30, 2018</div><div class="post-content"><h1 id="写在前面"><a href="#写在前面" class="headerlink" title="写在前面"></a>写在前面</h1><p>最近闲来无事，花时间捣鼓了一下微信小程序。<br>微信小程序是个什么东东呢？看看官方对小程序的定义：  </p>
-<blockquote>
-<p>微信小程序是一种全新的连接用户与服务的方式，它可以在微信内被便捷地获取和传播，同时具有出色的使用体验。</p>
-</blockquote>
-<p>有几个词比较关键了：全新的方式、出色的用户体验。工程师的好奇心驱动，小程序和传统的 web 页有什么不一样可以达到这种效果呢？技术上如何实现呢？小程序究竟是 web 还是 native?带着诸多问题，开始了小程序的探索之旅。</p></div><a href="/2018/04/30/记一次微信小程序开发过程/" class="read-more">...more</a></article></li><li class="post-list-item"><article class="post-block"><h2 class="post-title"><a href="/2018/03/28/写在开始/" class="post-title-link">写在开始</a></h2><div class="post-info">Mar 28, 2018</div><div class="post-content"><p>时间过得挺快，一转眼参加工作将近三年了。<br>说来惭愧，大学时期的博客在参加工作后就很少更新了，不更新的原因总结下来一个字：懒。现在回想，大学时期驱动我写博客主要来自：</p>
-<ol>
-<li>巩固基础知识</li>
-<li>研究新事物并将其记录下来，防止以后忘记</li>
-<li>内心的成就感</li>
-</ol></div><a href="/2018/03/28/写在开始/" class="read-more">...more</a></article></li></ul></main><footer><div class="paginator"></div><div class="copyright"><p>© 2015 - 2018 <a href="https://tracyxiong1.github.io">tracyxiong1</a>, powered by <a href="https://hexo.io/" target="_blank">Hexo</a> and <a href="https://github.com/pinggod/hexo-theme-apollo" target="_blank">hexo-theme-apollo</a>.</p></div></footer></div><script async src="//cdn.bootcss.com/mathjax/2.7.0/MathJax.js?config=TeX-MML-AM_CHTML" integrity="sha384-crwIf/BuaWM9rM65iM+dWFldgQ1Un8jWZMuh3puxb8TOY9+linwLoI7ZHZT+aekW" crossorigin="anonymous"></script></body></html>
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>熊乐写字的地方</title>
+  <meta name="description" content="记录平时的思考、感想和技术发现。">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main>
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-12-22T04:00:00.000Z">2026.12.22</time>
+  
+    <a href="/tags/%E5%BC%80%E5%8F%91%E5%B7%A5%E5%85%B7/">开发工具</a>
+  
+</div>
+
+    <h2><a href="/2026/12/22/%E6%AF%8F%E4%B8%AA%E4%BA%BA%E9%83%BD%E5%BA%94%E8%AF%A5%E6%9C%89%E4%B8%80%E5%8F%B0-Devbox/">AI 时代，每个人都应该有一台 Devbox</a></h2>
+    <p>最近半年，开始重度使用 Devbox, 原因其实比较简单，本地的开发机每天都会提醒我硬盘不够用、内存不够用、风扇起飞，所以需要定期清理硬盘、重启释放内存。</p>
+    <a href="/2026/12/22/%E6%AF%8F%E4%B8%AA%E4%BA%BA%E9%83%BD%E5%BA%94%E8%AF%A5%E6%9C%89%E4%B8%80%E5%8F%B0-Devbox/" aria-label="阅读全文，AI 时代，每个人都应该有一台 Devbox">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-12-12T04:00:00.000Z">2026.12.12</time>
+  
+    <a href="/tags/%E5%BC%80%E5%8F%91%E5%B7%A5%E5%85%B7/">开发工具</a>
+  
+</div>
+
+    <h2><a href="/2026/12/12/gpt-6-3-astra/">GPT 6.3 Astra 来了</a></h2>
+    <p>上周忍不了 GPT 6.2 的效果，周边的同学都在说 Gemini 很好，于是转向了 Gemini, 用了几天感觉效果很好（真的只有模型能力强，agy 桌面端相比 Codex …</p>
+    <a href="/2026/12/12/gpt-6-3-astra/" aria-label="阅读全文，GPT 6.3 Astra 来了">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-12-02T04:00:00.000Z">2026.12.02</time>
+  
+    <a href="/tags/%E9%9A%8F%E7%AC%94/">随笔</a>
+  
+</div>
+
+    <h2><a href="/2026/12/02/%E4%BC%A0%E5%A5%87%E8%90%BD%E5%B9%95/">传奇落幕</a></h2>
+    <p>今天喝一瓶可乐缅怀一下 96 岁的传奇落幕：</p>
+    <a href="/2026/12/02/%E4%BC%A0%E5%A5%87%E8%90%BD%E5%B9%95/" aria-label="阅读全文，传奇落幕">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-10-28T04:00:00.000Z">2026.10.28</time>
+  
+    <a href="/tags/%E8%AF%BB%E5%90%8E%E6%84%9F/">读后感</a>
+  
+</div>
+
+    <h2><a href="/2026/10/28/%E8%AF%BB-Manus-%E5%B7%A5%E4%BD%9C%E6%A8%A1%E5%BC%8F%E6%9C%89%E6%84%9F/">读 Manus 工作模式有感</a></h2>
+    <p>一直很好奇，Manus 这样一家公司是如何巨头林立的残酷世界中生存下来的，我觉得这篇文章可能给到了一些答案：用 Manus 改造 Manus，AI Native 组织改造的实践…</p>
+    <a href="/2026/10/28/%E8%AF%BB-Manus-%E5%B7%A5%E4%BD%9C%E6%A8%A1%E5%BC%8F%E6%9C%89%E6%84%9F/" aria-label="阅读全文，读 Manus 工作模式有感">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-09-20T04:00:00.000Z">2026.09.20</time>
+  
+    <a href="/tags/%E5%BC%80%E5%8F%91%E5%B7%A5%E5%85%B7/">开发工具</a>
+  
+</div>
+
+    <h2><a href="/2026/09/20/Jev-%E8%87%AA%E5%8A%A8%E5%8C%96%E5%AF%B9%E6%AF%94/">Jev 自动化对比</a></h2>
+    <p>方案 A：Codex + agent-browser。Codex 负责理解任务、判断下一步和检查结果；agent-browser 负责读取页面并执行点击、输入等操作。</p>
+    <a href="/2026/09/20/Jev-%E8%87%AA%E5%8A%A8%E5%8C%96%E5%AF%B9%E6%AF%94/" aria-label="阅读全文，Jev 自动化对比">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-08-03T04:00:00.000Z">2026.08.03</time>
+  
+    <a href="/tags/%E9%9A%8F%E7%AC%94/">随笔</a>
+  
+</div>
+
+    <h2><a href="/2026/08/03/%E5%85%8B%E5%88%B6%E6%98%AF%E4%B8%80%E7%A7%8D%E6%88%98%E7%95%A5/">克制是一种战略</a></h2>
+    <p>避免战术上的勤奋掩盖战略上的懒惰，特别是在 AI 时代，更加要想清楚目标、路径，避免忙而无效</p>
+    <a href="/2026/08/03/%E5%85%8B%E5%88%B6%E6%98%AF%E4%B8%80%E7%A7%8D%E6%88%98%E7%95%A5/" aria-label="阅读全文，克制是一种战略">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-07-25T04:00:00.000Z">2026.07.25</time>
+  
+    <a href="/tags/%E5%BC%80%E5%8F%91%E5%B7%A5%E5%85%B7/">开发工具</a>
+  
+</div>
+
+    <h2><a href="/2026/07/25/Codex-%E5%AE%9E%E6%97%B6%E8%AF%AD%E9%9F%B3%E4%BD%93%E9%AA%8C/">Codex  实时语音体验</a></h2>
+    <p>Codex 这两天上线了实时语音功能，这里不得不吹一下豆包很早之前就上线了实时语音功能，而且效果很棒。</p>
+    <a href="/2026/07/25/Codex-%E5%AE%9E%E6%97%B6%E8%AF%AD%E9%9F%B3%E4%BD%93%E9%AA%8C/" aria-label="阅读全文，Codex  实时语音体验">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-07-08T04:00:00.000Z">2026.07.08</time>
+  
+    <a href="/tags/AI-%E7%BC%96%E7%A8%8B/">AI 编程</a>
+  
+</div>
+
+    <h2><a href="/2026/07/08/%E5%BF%AB%E5%B0%B1%E6%98%AF%E6%85%A2%EF%BC%8C%E6%85%A2%E5%B0%B1%E6%98%AF%E5%BF%AB/">快就是慢，慢就是快</a></h2>
+    <p>AI Coding 很容易让人产生一种错觉：和 AI 说几句话，它就能把问题解决掉。</p>
+    <a href="/2026/07/08/%E5%BF%AB%E5%B0%B1%E6%98%AF%E6%85%A2%EF%BC%8C%E6%85%A2%E5%B0%B1%E6%98%AF%E5%BF%AB/" aria-label="阅读全文，快就是慢，慢就是快">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-06-28T04:00:00.000Z">2026.06.28</time>
+  
+    <a href="/tags/%E5%BC%80%E5%8F%91%E5%B7%A5%E5%85%B7/">开发工具</a>
+  
+</div>
+
+    <h2><a href="/2026/06/28/%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%8C%96%E6%96%B9%E6%A1%88%E8%A7%A3%E6%9E%90/">浏览器自动化方案解析：协议、工具与 Agent</a></h2>
+    <p>整理了一下浏览器自动化的常见方案、底层原理与 Browser Agent 原理</p>
+    <a href="/2026/06/28/%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%8C%96%E6%96%B9%E6%A1%88%E8%A7%A3%E6%9E%90/" aria-label="阅读全文，浏览器自动化方案解析：协议、工具与 Agent">阅读全文 →</a>
+  </article>
+
+  <article>
+    <div class="meta">
+  
+  <time datetime="2026-05-14T04:00:00.000Z">2026.05.14</time>
+  
+    <a href="/tags/%E4%BA%A7%E5%93%81%E6%80%9D%E8%80%83/">产品思考</a>
+  
+</div>
+
+    <h2><a href="/2026/05/14/%E5%88%9B%E4%BD%9C%E8%80%85%E7%9C%9F%E6%AD%A3%E7%BC%BA%E5%B0%91%E7%9A%84%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%98%AF%E5%9B%9E%E5%BA%94/">创作者真正缺少的，其实是回应</a></h2>
+    <p>我最近越来越强烈地感觉到，AI 对创作者最大的改变，可能不是生成能力。</p>
+    <a href="/2026/05/14/%E5%88%9B%E4%BD%9C%E8%80%85%E7%9C%9F%E6%AD%A3%E7%BC%BA%E5%B0%91%E7%9A%84%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%98%AF%E5%9B%9E%E5%BA%94/" aria-label="阅读全文，创作者真正缺少的，其实是回应">阅读全文 →</a>
+  </article>
+
+
+  <nav><span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><a class="page-number" href="/page/3/">3</a><a class="extend next" rel="next" href="/page/2/">下一页</a></nav>
+
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>

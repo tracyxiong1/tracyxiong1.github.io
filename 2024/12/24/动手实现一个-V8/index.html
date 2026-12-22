@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>动手实现一个 V8 · 熊乐写字的地方</title>
+  <meta name="description" content="面向前端同学的一个技术分享，介绍 V8 的基本运行与实现原理：">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main><article>
+  <div class="meta">
+  
+  <time datetime="2024-12-24T04:00:00.000Z">2024.12.24</time>
+  
+    <a href="/tags/%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/">源码解析</a>
+  
+</div>
+
+  <h1>动手实现一个 V8</h1>
+  <div class="content"><p>面向前端同学的一个技术分享，介绍 V8 的基本运行与实现原理：</p>
+<h2 id="一、概述"><a href="#一、概述" class="headerlink" title="一、概述"></a>一、概述</h2><p>Chrome V8 是一款由 Google 开发的开源高性能 JavaScript 和 WebAssembly 引擎，它被广泛应用于 Google Chrome 浏览器以及其他许多基于 Chromium 的浏览器中，如 Microsoft Edge、Opera 等。此外，V8 还被用于Node.js 等服务器端 JavaScript 运行环境，为 JavaScript 在服务器端的应用提供了强大的支持。</p>
+<p>常见的 JS 引擎：</p>
+<p><b>SpiderMonkey</b>（1995年）：由 Mozilla 开发，最初用于 Netscape Navigator 浏览器。</p>
+<p><b>JavaScriptCore</b>（2003年）：由 Apple 开发，用于 Safari 浏览器。</p>
+<p><b>V8</b>（2008年）：由 Google 开发，用于 Google Chrome 浏览器和 Node.js 等环境。</p>
+<p><b>Duktape</b>（2009年）：一个轻量级的嵌入式 JavaScript 引擎，适用于嵌入式系统和资源受限的环境。</p>
+<p><b>Chakra</b>（2012年）：由 Microsoft 开发，最初用于 Internet Explorer 浏览器，后被 Edge 浏览器所取代。</p>
+<p><b>Espruino</b>（2012年）：专为物联网设备设计的 JavaScript 引擎，旨在简化硬件编程和嵌入式系统开发。</p>
+<p><b>JerryScript</b>（2014年）：由 Samsung 开发，适用于 IoT 设备和嵌入式系统。</p>
+<p><b>QuickJS</b>（2019年）：由 Fabrice Bellard 开发，是一个小巧且快速的 JavaScript 引擎。</p>
+<h2 id="二、V8-安装与调试"><a href="#二、V8-安装与调试" class="headerlink" title="二、V8 安装与调试"></a>二、V8 安装与调试</h2><blockquote>
+<p>今天的目标主要是研究源码，所以我们选择源码依赖、编译，参考：<a target="_blank" rel="noopener" href="https://v8.dev/docs/build">https://v8.dev/docs/build</a></p>
+<p>也有一些更简单的方案 <a target="_blank" rel="noopener" href="https://github.com/GoogleChromeLabs/jsvu">JSVU</a>, 通过这个包可以安装已经编译好的 JS 引擎。</p>
+</blockquote>
+<ol>
+<li>安装前置依赖<ol>
+<li>Xcode</li>
+<li>Python 2.7</li>
+</ol>
+</li>
+<li>安装源码管理工具 <code>depot_tools</code></li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ git <span class="built_in">clone</span> https://chromium.googlesource.com/chromium/tools/depot_tools.git</span><br></pre></td></tr></table></figure>
+
+<ol>
+<li>获取 V8 源代码：</li>
+</ol>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ fetch v8</span><br><span class="line">$ cd v8</span><br></pre></td></tr></table></figure>
+
+<ol>
+<li>配置和构建 V8</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ tools/dev/v8gen.py x64.debug <span class="comment"># 配置构建过程</span></span><br><span class="line">$ ninja <span class="attr">-C</span> out.gn/x64.debug  <span class="comment"># 使用 Ninja 构建 V8</span></span><br></pre></td></tr></table></figure>
+
+<ol>
+<li>使用调试器调试 V8</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">lldb out.gn/x64.debug/d8</span><br></pre></td></tr></table></figure>
+
+<ol>
+<li>d8 常用命令</li>
+</ol>
+<blockquote>
+<p><a target="_blank" rel="noopener" href="https://v8.dev/docs/d8">https://v8.dev/docs/d8</a></p>
+</blockquote>
+<ul>
+<li><code>--print-ast</code> ：打印 AST</li>
+<li><code>--print-bytecode</code><b>： </b>打印字节码</li>
+<li><code>--print-code</code><b>： </b>打印生成的机器码</li>
+<li><code>--print-opt-code</code>：打印经过优化后的机器码</li>
+</ul>
+<h2 id="三、V8-介绍"><a href="#三、V8-介绍" class="headerlink" title="三、V8 介绍"></a>三、V8 介绍</h2><h3 id="3-1-源码介绍"><a href="#3-1-源码介绍" class="headerlink" title="3.1 源码介绍"></a>3.1 源码介绍</h3><figure class="highlight text"><table><tr><td class="code"><pre><span class="line">v8/src</span><br><span class="line">├── api                      # V8 的 C++ API 实现</span><br><span class="line">│   ├── api.cc              # API 的实现文件，提供与 JavaScript 的交互接口</span><br><span class="line">│   ├── api.h               # API 的头文件，定义接口和数据结构</span><br><span class="line">│   ├── api-natives.cc      # 实现内置 JavaScript 函数和对象</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── asmjs                    # asm.js 相关实现</span><br><span class="line">│   ├── asmjs.cc            # 处理 asm.js 的解析和优化</span><br><span class="line">│   ├── asmjs.h             # asm.js 相关的头文件</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── ast                      # 抽象语法树相关</span><br><span class="line">│   ├── ast.cc              # 生成和处理抽象语法树（AST）</span><br><span class="line">│   ├── ast.h               # AST 的头文件，定义 AST 结构</span><br><span class="line">│   ├── prettyprinter.cc    # 将 AST 转换为可读格式的实现</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── baseline                 # 基线编译器实现</span><br><span class="line">│   ├── baseline-compiler.cc # 实现基线编译器，提供快速初步编译</span><br><span class="line">│   ├── baseline-compiler.h  # 基线编译器的头文件</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── bigint                  # BigInt 类型支持</span><br><span class="line">│   ├── bigint.cc           # BigInt 类型的实现，支持大整数</span><br><span class="line">│   ├── bigint.h            # BigInt 的头文件</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── compiler                # V8 编译器实现</span><br><span class="line">│   ├── compiler.cc         # 编译器的实现文件，负责将 JavaScript 编译为机器代码</span><br><span class="line">│   ├── compiler.h          # 编译器的头文件</span><br><span class="line">│   ├── optimization.cc      # 优化相关的实现，进行代码优化</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── debug                   # 调试功能支持</span><br><span class="line">│   ├── debug.cc            # 实现调试相关功能，如断点和变量监视</span><br><span class="line">│   ├── debug.h             # 调试功能的头文件</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── execution               # 执行上下文和运行时</span><br><span class="line">│   ├── execution.cc        # JavaScript 代码执行的实现</span><br><span class="line">│   ├── execution.h         # 执行相关的头文件</span><br><span class="line">│   ├── context.cc          # 管理执行上下文，处理作用域和变量</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── heap                    # 垃圾回收和内存管理</span><br><span class="line">│   ├── heap.cc             # 实现内存管理和垃圾回收机制</span><br><span class="line">│   ├── heap.h              # 内存管理的头文件</span><br><span class="line">│   ├── garbage-collector.cc # 垃圾回收器的实现，负责内存的自动管理</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── interpreter             # 解释器相关实现</span><br><span class="line">│   ├── interpreter.cc      # 解释器的实现，负责字节码的执行</span><br><span class="line">│   ├── interpreter.h       # 解释器的头文件</span><br><span class="line">│   ├── bytecodes.h         # 定义字节码操作</span><br><span class="line">│   ├── bytecode-generator.cc # 生成字节码的实现</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── objects                 # JavaScript 对象类型实现</span><br><span class="line">│   ├── objects.cc          # 实现 JavaScript 对象的基本类型</span><br><span class="line">│   ├── objects.h           # 对象类型的头文件</span><br><span class="line">│   ├── array.cc            # 数组类型的实现</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── platform                # 平台相关功能</span><br><span class="line">│   ├── platform.cc         # 实现与操作系统相关的功能</span><br><span class="line">│   ├── platform.h          # 平台相关的头文件</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── testing                 # 测试框架和测试用例</span><br><span class="line">│   ├── testing.cc          # 测试相关的实现，确保代码质量</span><br><span class="line">│   ├── testing.h           # 测试相关的头文件</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">├── utils                   # 实用工具函数</span><br><span class="line">│   ├── utils.cc            # 实用工具函数的实现</span><br><span class="line">│   ├── utils.h             # 实用工具函数的头文件</span><br><span class="line">│   └── ...                 # 其他相关文件</span><br><span class="line">└── ...                     # 其他模块和文件</span><br></pre></td></tr></table></figure>
+
+<h3 id="3-2-工作原理"><a href="#3-2-工作原理" class="headerlink" title="3.2 工作原理"></a>3.2 工作原理</h3><blockquote>
+<p>参考：</p>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://medium.com/dailyjs/understanding-v8s-bytecode-317d46c94775">https://medium.com/dailyjs/understanding-v8s-bytecode-317d46c94775</a></li>
+<li><a target="_blank" rel="noopener" href="https://youtu.be/p-iiEDtpy6I">Franziska Hinkelmann: JavaScript engines - how do they even? | JSConf EU 2017</a></li>
+</ul>
+</blockquote>
+<p>当 V8 编译 JavaScript 代码时，解析器(parser)将生成一个抽象语法树。语法树是 JavaScript 代码的句法结构的树形表示形式。解释器 Ignition 根据语法树生成字节码。TurboFan 是 V8 的优化编译器，TurboFan 将字节码生成优化的机器代码。</p>
+<p><img src="/2024/12/24/%E5%8A%A8%E6%89%8B%E5%AE%9E%E7%8E%B0%E4%B8%80%E4%B8%AA-V8/v8-32.png" alt="V8 编译和执行流程"></p>
+<p>执行步骤：</p>
+<ol>
+<li>将 JS 源代码转化成AST（抽象语法树）</li>
+<li>通过 Ignition 解释器将 AST 编译成字节码，开始逐句对字节码进行解释成二进制代码并执行</li>
+<li>在解释执行的过程中，标记重复执行的热点代码，将标记的代码通过 Turbofan 引擎进行编译生成效率更高二进制代码，再次运行到这个函数时便只执行高效代码而不再解释执行字节码</li>
+</ol>
+<p><b>字节码</b>是机器代码的抽象。如果字节码采用和物理 CPU 相同的计算模型进行设计，则将字节码编译为机器代码更容易。这就是为什么解释器（interpreter）常常是寄存器或堆栈。 Ignition 是具有累加器的寄存器。</p>
+<p><img src="/2024/12/24/%E5%8A%A8%E6%89%8B%E5%AE%9E%E7%8E%B0%E4%B8%80%E4%B8%AA-V8/v8-37.png" alt="JavaScript、字节码和机器码"></p>
+<blockquote>
+<p>LdaSmi [1]：Lda &#x3D; Load Accumulator（加载到累加器），Smi 代表 &quot;Small Integer&quot;（小整数），将数字 1 加载到累加器</p>
+<p>Star r0：Store Accumulator to Register&quot;（将累加器的值存储到寄存器），r0 表示目标寄存器 0</p>
+<p>LdaNamedProperty a0, [0], [4]：从对象加载命名属性到累加器</p>
+<p>Add r0, [6]：执行加法操作：累加器 + r0 中的值，r0 包含之前存储的数字 1</p>
+</blockquote>
+<p>可以将 V8 的字节码看作是小型的构建块（bytecodes as small building blocks），这些构建块组合在一起构成任何 JavaScript 功能。V8 有数以百计的字节码。比如 Add 或 TypeOf 这样的操作符，或者像 LdaNamedProperty 这样的属性加载符，还有很多类似的字节码。 V8 还有一些非常特殊的字节码，如 CreateObjectLiteral 或 SuspendGenerator。头文件 <a target="_blank" rel="noopener" href="https://github.com/v8/v8/blob/master/src/interpreter/bytecodes.h">bytecodes.h</a> 定义了 V8 字节码的完整列表。</p>
+<h3 id="3-3-架构优势"><a href="#3-3-架构优势" class="headerlink" title="3.3 架构优势"></a>3.3 架构优势</h3><p>V8 引入了字节码的架构模式后明显的解决了以下问题：</p>
+<ul>
+<li>启动时间较长：启动时只需要编译出字节码，然后逐句执行字节码，编译出字节码的速度可远远快于编译出二进制代码的速度</li>
+<li>内存占用较大：字节码的空间占用也是远远低于二进制代码的空间占用</li>
+<li>代码复杂度太高：大大降低了 V8 适应不同 CPU 所需要的代码复杂程度</li>
+</ul>
+<h4 id="3-3-1-内存占用"><a href="#3-3-1-内存占用" class="headerlink" title="3.3.1 内存占用"></a>3.3.1 内存占用</h4><p><img src="/2024/12/24/%E5%8A%A8%E6%89%8B%E5%AE%9E%E7%8E%B0%E4%B8%80%E4%B8%AA-V8/v8-45.png" alt="代码内存占用"></p>
+<h4 id="3-3-2-启动速度"><a href="#3-3-2-启动速度" class="headerlink" title="3.3.2 启动速度"></a>3.3.2 启动速度</h4><p><img src="/2024/12/24/%E5%8A%A8%E6%89%8B%E5%AE%9E%E7%8E%B0%E4%B8%80%E4%B8%AA-V8/v8-48.png" alt="启动速度"></p>
+<h2 id="四、动手实现一个-V8"><a href="#四、动手实现一个-V8" class="headerlink" title="四、动手实现一个 V8"></a>四、动手实现一个 V8</h2><p><a target="_blank" rel="noopener" href="https://github.com/tracyxiong1/mini_v8">Mini V8 源码和构建说明（GitHub）</a></p>
+<p>结合 V8 运行流程，我们实现一个简易版的 V8，需要包含解释执行和机器码执行的能力，需要以下几个模块即可：</p>
+<h3 id="4-1-主流程"><a href="#4-1-主流程" class="headerlink" title="4.1 主流程"></a>4.1 主流程</h3><p>解析 JavaScript 代码 → 生成字节码 → 解释执行字节码 → TurboFan 优化编译。</p>
+<h3 id="4-2-解释器"><a href="#4-2-解释器" class="headerlink" title="4.2 解释器"></a>4.2 解释器</h3><h4 id="4-2-1-词法分析器-Lexer"><a href="#4-2-1-词法分析器-Lexer" class="headerlink" title="4.2.1 词法分析器 (Lexer)"></a>4.2.1 词法分析器 (Lexer)</h4><p>跳过空白字符，读取数字、运算符和标识符，获取下一个 token。</p>
+<h4 id="4-2-2-语法分析器-Parser"><a href="#4-2-2-语法分析器-Parser" class="headerlink" title="4.2.2 语法分析器 (Parser)"></a>4.2.2 语法分析器 (Parser)</h4><p>解析二元表达式，使用运算符优先级进行递归下降解析。首先解析左操作数，循环处理所有后续的运算符，获取当前运算符的优先级。如果优先级低于当前级别，退出循环。保存运算符并前进到下一个 token，递归解析右操作数，构建二元运算节点。</p>
+<h3 id="4-3-字节码生成"><a href="#4-3-字节码生成" class="headerlink" title="4.3 字节码生成"></a>4.3 字节码生成</h3><h4 id="4-3-1-字节码指令定义"><a href="#4-3-1-字节码指令定义" class="headerlink" title="4.3.1 字节码指令定义"></a>4.3.1 字节码指令定义</h4><p>从寄存器加载到累加器，存储累加器到寄存器，加载 0 或小整数到累加器，加、减、乘、除，从函数返回。</p>
+<h4 id="4-3-2-字节码生成器"><a href="#4-3-2-字节码生成器" class="headerlink" title="4.3.2 字节码生成器"></a>4.3.2 字节码生成器</h4><ol>
+<li>处理左子树</li>
+<li>保存左子树的计算结果到临时寄存器</li>
+<li>处理右子树</li>
+<li>根据运算符生成相应的字节码指令</li>
+</ol>
+<h3 id="4-4-TurboFan-优化器"><a href="#4-4-TurboFan-优化器" class="headerlink" title="4.4 TurboFan 优化器"></a>4.4 TurboFan 优化器</h3><h4 id="4-4-1-IR-图定义"><a href="#4-4-1-IR-图定义" class="headerlink" title="4.4.1 IR 图定义"></a>4.4.1 IR 图定义</h4><p>图的开始节点、参数节点、常量节点、加减乘除节点、加载节点、存储节点、返回节点、图的结束节点。</p>
+<h4 id="4-4-2-图构建器-Graph-Builder"><a href="#4-4-2-图构建器-Graph-Builder" class="headerlink" title="4.4.2 图构建器 (Graph Builder)"></a>4.4.2 图构建器 (Graph Builder)</h4><p>将字节码转换为 IR 图形式，保持操作的语义，但提供更多优化机会</p>
+<p>这个图结构通常用于：</p>
+<ul>
+<li>表示程序的控制流和数据流</li>
+<li>进行代码优化</li>
+<li>作为高级代码到机器码转换的中间表示</li>
+</ul>
+<h4 id="4-4-3-优化器实现"><a href="#4-4-3-优化器实现" class="headerlink" title="4.4.3 优化器实现"></a>4.4.3 优化器实现</h4><blockquote>
+<p>常量折叠、死代码消除</p>
+</blockquote>
+<h4 id="4-4-4-机器码生成"><a href="#4-4-4-机器码生成" class="headerlink" title="4.4.4 机器码生成"></a>4.4.4 机器码生成</h4><p>ARM64 指令生成、寄存器分配。</p>
+<h4 id="4-4-5-编译流程示例"><a href="#4-4-5-编译流程示例" class="headerlink" title="4.4.5 编译流程示例"></a>4.4.5 编译流程示例</h4><p>假设原始输入为 <code>1 * 2 + 3 + 2 - 5</code>。构建常量节点和运算节点，常量折叠后，将常量 2 加载到返回值寄存器。</p>
+<h2 id="五、结语"><a href="#五、结语" class="headerlink" title="五、结语"></a>五、结语</h2><p>至此，我们就实现了一个简易版的 V8, 距离真正的 V8 还有一些能力和特性（更多 JS 语法、JIT、Inline Caching、Hidden Class、垃圾回收等）需要完善，感兴趣的小伙伴们可以自己动手了～</p>
+</div>
+</article>
+<nav class="adjacent">
+  <a href="/2025/09/28/%E7%BD%97%E6%B0%B8%E6%B5%A9%E5%92%8C%E5%91%A8%E9%B8%BF%E7%A5%8E%E8%B0%88-AI-%E7%9A%84%E4%B8%80%E4%BA%9B%E8%A7%82%E7%82%B9/">← 罗永浩和周鸿祎谈 AI 的一些观点</a>
+  <a href="/2018/06/09/minipack-%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/">minipack 源码解析 →</a>
+</nav>
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>

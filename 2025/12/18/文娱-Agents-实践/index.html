@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>文娱 Agents 实践 · 熊乐写字的地方</title>
+  <meta name="description" content="做文娱业务的时候，我们尝试做了一个波动归因 Agent，想让它先帮忙做第一轮排查。">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main><article>
+  <div class="meta">
+  
+  <time datetime="2025-12-18T04:00:00.000Z">2025.12.18</time>
+  
+    <a href="/tags/Agent/">Agent</a>
+  
+</div>
+
+  <h1>文娱 Agents 实践</h1>
+  <div class="content"><p>做文娱业务的时候，我们尝试做了一个波动归因 Agent，想让它先帮忙做第一轮排查。</p>
+<p>收到一条报警，先看指标跟平时比到底有没有异常。确认有异常，再看哪些变化能解释这次波动。最后整理一份报告，方便大家接着查。</p>
+<h2 id="ReAct-MCP-没那么神"><a href="#ReAct-MCP-没那么神" class="headerlink" title="ReAct + MCP 没那么神"></a>ReAct + MCP 没那么神</h2><p>最早的想法很直接，既然大模型会推理，也会调工具，那就把工具给它，让它自己查数据、分析、出报告。</p>
+<p>查个趋势，做个同比、环比，效果还不错。但步骤一多，它就开始“迷路”，或者参数传错。有时候该查的还没查完，报告已经写好了。同一个问题多跑几次，结论还不一样。</p>
+<h2 id="哪些步骤写进-Workflow？"><a href="#哪些步骤写进-Workflow？" class="headerlink" title="哪些步骤写进 Workflow？"></a>哪些步骤写进 Workflow？</h2><p>后来我们用 LangGraph 把相对固定的排查步骤写进了 Workflow。先取数，跟历史数据做对比，找出可疑的指标，再算一算，每个指标能解释多少变化。</p>
+<p>取数、计算交给工具。到了具体某一步，比如发现数据不对，要不要换个维度再查一次，可以让 Agent 自己决定。</p>
+<p>出报告的时候，把查到的事实、根据事实做的推断、没查到的数据分开写。这样看报告的人才知道，哪些结论可以用，哪些还需要确认。</p>
+<h2 id="规则变了怎么办？"><a href="#规则变了怎么办？" class="headerlink" title="规则变了怎么办？"></a>规则变了怎么办？</h2><p>业务规则越来越多，同一条规则散落在好几个节点的 Prompt 里，改一次就得挨个找。</p>
+<p>下一步想试试把这部分抽成 Skill。什么场景下用，能调哪些工具，查不到怎么办，再配上几个典型例子。以后改了规则、Prompt 或者模型，就拿之前的例子跑一遍，看看效果到底是变好了还是变差了。</p>
+<p>做下来感觉，最难的还是把业务专家脑子里的 SOP 挖出来，翻译成代码。</p>
+</div>
+</article>
+<nav class="adjacent">
+  <a href="/2026/01/10/%E5%8A%A8%E6%89%8B%E5%AE%9E%E7%8E%B0%E4%B8%80%E4%B8%AA-LLM/">← 动手实现一个 LLM</a>
+  <a href="/2025/12/09/Open-AutoGLM-%E5%8E%9F%E7%90%86%E7%A0%94%E7%A9%B6/">Open-AutoGLM 原理研究 →</a>
+</nav>
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>

@@ -1,0 +1,72 @@
+:root {
+  background: #fff;
+  --green: #207957;
+  --muted: #627383;
+  --line: #e4eae7;
+}
+body {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 24px;
+  font: 16px/1.9 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #34495e;
+  overflow-wrap: anywhere;
+}
+header, nav, .brand, .meta, .entry {
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+}
+header, .adjacent { justify-content: space-between; flex-wrap: wrap }
+header { padding: 48px 0 32px; border-bottom: 1px solid var(--line) }
+a { color: var(--green); text-decoration: none }
+h1, h2, h2 a, header a { color: #24394a }
+a:hover, a:focus-visible { color: var(--green); text-decoration: underline; text-underline-offset: 5px }
+.brand { gap: 12px; font-weight: 650; font-size: 20px }
+nav, article > a { font-size: 15px }
+article { padding: 36px 0 }
+article + article { border-top: 1px solid var(--line) }
+.meta, time, footer { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums }
+.meta { flex-wrap: wrap; gap: 1em }
+.meta a { color: inherit }
+h1, h2, h3 { line-height: 1.45 }
+h1 { font-size: 28px; margin: 32px 0 }
+article > h1, article > h2 { margin: 8px 0 }
+article > p { margin: 10px 0 }
+.content { margin-top: 32px; font-size: 17px }
+.content h1, .content h2 { margin: 1.8em 0 .6em; font-size: 22px }
+.content a { text-decoration: underline; text-underline-offset: 4px }
+.content img { display: block; max-width: 100%; height: auto; margin: 24px auto }
+blockquote { margin: 1.5em 0; padding-left: 1em; border-left: 3px solid #42b983 }
+ol, ul { padding-left: 1.5em }
+pre, code { font: 14px/1.7 ui-monospace, monospace; background: #f5f8f6 }
+pre, .highlight { margin: 1em 0; padding: 16px; background: #f5f8f6; overflow-x: auto }
+.highlight pre { margin: 0; padding: 0; overflow: visible }
+.highlight .comment { color: #687785 }
+.highlight .keyword, .highlight .attribute { color: #96453b }
+.highlight .string, .highlight .title { color: var(--green) }
+footer { margin-top: 32px; padding: 24px 0 40px; border-top: 1px solid var(--line) }
+@media (max-width: 530px) {
+  header { padding: 24px 0 18px; flex-direction: column; gap: 12px }
+  article { padding: 28px 0 }
+  h1 { font-size: 24px }
+  h2 { font-size: 21px }
+}
+.content table:not(.highlight table) { border-collapse: collapse; font-size: 15px; line-height: 1.65; }
+.content :is(th, td):not(.highlight td) { border: 1px solid var(--line); padding: 8px; text-align: left; }
+.content th { background: #f5f8f6; }
+.content .table-scroll { overflow-x: auto; }
+.content .table-scroll table { min-width: 510px; }
+.content .table-scroll :is(th,td):first-child { min-width: 4em; }
+.content .table-scroll :is(th,td):nth-child(2) { min-width: 7em; }
+.content .table-scroll p { margin: 0; }
+.content pre { overflow-wrap: normal; }
+.content .table-scroll { margin-block: 1.5em; }
+.content .table-scroll table { width: 100%; }
+.content .table-scroll table:has(tr > :nth-child(4)) { min-width: 670px; }
+.content .table-scroll table:has(tr > :nth-child(6)) { min-width: 920px; }
+.content .table-scroll td { vertical-align: top; }
+.content img[src*="flow-"] { width: 100%; object-fit: cover; object-position: top left; aspect-ratio: 1.68; }
+.content img[src$="flow-70.jpg"] { aspect-ratio: 1.38; }
+.content img[src$="flow-194.jpg"] { aspect-ratio: 1.45; }
+.content img[src$="flow-172.jpg"] { aspect-ratio: 1.10; }

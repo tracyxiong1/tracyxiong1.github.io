@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>Antigravity 使用体验 · 熊乐写字的地方</title>
+  <meta name="description" content="Antigravity 体验下来，相比于 Cursor/Trae, 最令我惊喜的一个能力是 Artifacts, 他是 Antigravity 在执行任务过程中产生的所有结构化…">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main><article>
+  <div class="meta">
+  
+  <time datetime="2025-11-20T04:00:00.000Z">2025.11.20</time>
+  
+    <a href="/tags/%E5%BC%80%E5%8F%91%E5%B7%A5%E5%85%B7/">开发工具</a>
+  
+</div>
+
+  <h1>Antigravity 使用体验</h1>
+  <div class="content"><p><a target="_blank" rel="noopener" href="https://antigravity.google/">Antigravity</a> 体验下来，相比于 Cursor&#x2F;Trae, 最令我惊喜的一个能力是 <a target="_blank" rel="noopener" href="https://antigravity.google/docs/artifacts">Artifacts</a>, 他是 Antigravity 在执行任务过程中产生的所有结构化中间产物和验证结果，其核心目的是将 AI 的「黑盒」思考过程透明化，让开发者能够以异步的方式审查、引导并信任 AI 的工作。</p>
+<p>Antigravity 的 Agent 在不同阶段会生成不同类型的 Artifacts, 主要包括：</p>
+<div class="table-scroll"><table><tr><th>阶段</th><th>Artifact 类型</th><th>说明</th></tr><tr><td rowspan="2">规划阶段</td><td><a target="_blank" rel="noopener" href="https://antigravity.google/docs/task-list">Task List</a></td><td>AI 生成的结构化任务清单（如 task.md），列出实现目标所需的具体步骤</td></tr><tr><td><a target="_blank" rel="noopener" href="https://antigravity.google/docs/implementation-plan">Implementation Plan</a></td><td>详细的技术方案说明，包括架构改动、新增依赖及实现细节。</td></tr><tr><td>执行阶段</td><td>Code Diffs</td><td>具体的代码变更预览，开发者可以像 CR 一样查看改动。</td></tr><tr><td>验证阶段</td><td><a target="_blank" rel="noopener" href="https://antigravity.google/docs/screenshots">Screenshots</a> / <a target="_blank" rel="noopener" href="https://antigravity.google/docs/browser-recordings">Recordings</a></td><td>AI 自动运行浏览器或 UI 后的截图及操作录屏，证明前端逻辑或交互正确。</td></tr><tr><td>完成阶段</td><td><a target="_blank" rel="noopener" href="https://antigravity.google/docs/walkthrough">Walkthrough</a></td><td>任务完成后的总结报告，包含更改说明、测试结果及如何手动验证的指南。</td></tr></table></div>
+
+<p>为什么 Artifacts 这么重要？核心在于：<b>可控</b></p>
+<ul>
+<li><b>基于文档的反馈循环</b></li>
+</ul>
+<p>Antigravity 支持在 Artifacts 上直接进行评论，比如你对 Implementation Plan 中的某一处不满意，可以直接在对应行添加评论，Agent 会根据反馈即时调整 Implementation Plan. 大部分 IDE 都支持规划能力，但当技术文档较长时，往往难以进行精细化调整，Antigravity 实现了行级评论，避免了只能对整个文件描述的限制。</p>
+<ul>
+<li><b>建立信任与可验证性</b></li>
+</ul>
+<p>Artifacts 提供了除了代码之外的「证据」。例如，你让 AI 修改一个登录页面，它不仅会给你代码，还会生成一个 Browser Recording. 你可以直接通过视频看到 AI 模拟点击登录按钮、等待加载并验证跳转的过程，无需亲自运行环境。</p>
+<ul>
+<li><b>从「同步监控」转向「异步审查」</b></li>
+</ul>
+<p>传统的 AI Agent 通常需要你盯着它一行行写代码，而 Antigravity 的 Artifacts 允许 Agent 独立运行数分钟甚至数小时。你只需在它生成「实现计划」或「测试报告」时进行审查和批复，极大降低了认知负载。</p>
+</div>
+</article>
+<nav class="adjacent">
+  <a href="/2025/12/09/Open-AutoGLM-%E5%8E%9F%E7%90%86%E7%A0%94%E7%A9%B6/">← Open-AutoGLM 原理研究</a>
+  <a href="/2025/09/28/%E7%BD%97%E6%B0%B8%E6%B5%A9%E5%92%8C%E5%91%A8%E9%B8%BF%E7%A5%8E%E8%B0%88-AI-%E7%9A%84%E4%B8%80%E4%BA%9B%E8%A7%82%E7%82%B9/">罗永浩和周鸿祎谈 AI 的一些观点 →</a>
+</nav>
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>

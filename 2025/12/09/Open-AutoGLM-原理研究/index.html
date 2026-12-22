@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>Open-AutoGLM 原理研究 · 熊乐写字的地方</title>
+  <meta name="description" content="这两天智谱开源了一个 Phone Agent - Open-AutoGLM，出于好奇，研究一下原理。">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main><article>
+  <div class="meta">
+  
+  <time datetime="2025-12-09T04:00:00.000Z">2025.12.09</time>
+  
+    <a href="/tags/%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/">源码解析</a>
+  
+</div>
+
+  <h1>Open-AutoGLM 原理研究</h1>
+  <div class="content"><p>这两天智谱开源了一个 Phone Agent - <a target="_blank" rel="noopener" href="https://github.com/zai-org/Open-AutoGLM">Open-AutoGLM</a>，出于好奇，研究一下原理。</p>
+<p>它的核心逻辑非常简单粗暴：<b>截屏 -&gt; VLM 识别 -&gt; 计算点击位置 -&gt; ADB 执行</b>。</p>
+<p>这种「视觉流」方案最大的优势在于<b>通用性</b>：不需要像传统的 UI Automation 那样去适配每个 APP 的 View ID 或 DOM 结构，只要人眼能看到的按钮，它理论上都能点。</p>
+<p>本文将从源码角度，拆解它是如何把一个复杂的自然语言指令（「去淘宝买个 iPhone 17」），转化为底层的 ADB Shell 命令的。</p>
+<h2 id="一、系统架构"><a href="#一、系统架构" class="headerlink" title="一、系统架构"></a>一、系统架构</h2><p>整体分为两个模块，在物理部署上通常是 PC (Client) 直连 Android Phone (Server)。</p>
+<ul>
+<li><b>Client (Python): </b>运行核心逻辑，包括任务规划（Planner）、视觉感知（Observer）和动作映射。</li>
+<li><b>Device (Android): </b>被控端，主要负责两件事：提供屏幕画面（Screencap），接收并执行触控指令（Input）。</li>
+</ul>
+<h2 id="二、核心流程源码分析"><a href="#二、核心流程源码分析" class="headerlink" title="二、核心流程源码分析"></a>二、核心流程源码分析</h2><p>整个 Agent 的运行机制就是一个标准的 Loop，在 Open-AutoGLM 中主要体现在 <a target="_blank" rel="noopener" href="https://github.com/zai-org/Open-AutoGLM/blob/main/phone_agent/agent.py"><code>phone_agent/agent.py</code></a> 的 <code>_execute_step</code> 方法中。</p>
+<h3 id="2-1-Observe-Think-Act-循环"><a href="#2-1-Observe-Think-Act-循环" class="headerlink" title="2.1 Observe-Think-Act 循环"></a>2.1 Observe-Think-Act 循环</h3><p>这是最核心的代码段，去掉了部分异常处理逻辑后的伪代码如下：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">_execute_step</span>(<span class="params">self, user_prompt=<span class="literal">None</span></span>) -&gt; StepResult:</span><br><span class="line">    <span class="comment"># --- 1. Observe (感知) ---</span></span><br><span class="line">    <span class="comment"># 通过 ADB 获取当前截图 (Base64编码)</span></span><br><span class="line">    screenshot = <span class="variable language_">self</span>.<span class="property">adb_client</span>.<span class="title function_ invoke__">get_screenshot</span>()</span><br><span class="line"></span><br><span class="line">    <span class="comment"># --- 2. Think (决策) ---</span></span><br><span class="line">    <span class="comment"># 构造 Prompt，包含系统提示词 + 历史操作记录 + 当前截图</span></span><br><span class="line">    messages = <span class="variable language_">self</span>.<span class="title function_ invoke__">_construct_messages</span>(user_prompt, screenshot)</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 请求 VLM 模型 (如 GLM-4V)</span></span><br><span class="line">    <span class="comment"># 模型会返回一段 XML 或 JSON，描述它想做什么</span></span><br><span class="line">    response = <span class="variable language_">self</span>.<span class="property">model_client</span>.<span class="title function_ invoke__">request</span>(messages)</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 解析模型输出，例如: &lt;answer&gt;do(action=&quot;Tap&quot;, element=[500, 500])&lt;/answer&gt;</span></span><br><span class="line">    action = parse_action(response.<span class="property">action</span>)</span><br><span class="line"></span><br><span class="line">    <span class="comment"># --- 3. Act (执行) ---</span></span><br><span class="line">    <span class="comment"># 将归一化坐标转换为真实屏幕坐标，并发送 ADB 命令</span></span><br><span class="line">    <span class="variable language_">self</span>.<span class="property">action_handler</span>.<span class="title function_ invoke__">execute</span>(action)</span><br><span class="line"></span><br><span class="line">    <span class="comment"># --- 4. Loop (状态更新) ---</span></span><br><span class="line">    <span class="comment"># 将本次交互写入上下文 (Context)，供下一轮参考</span></span><br><span class="line">    <span class="variable language_">self</span>.<span class="property">_context</span>.<span class="title function_ invoke__">append</span>(AssistantMessage(response.<span class="property">thinking</span>, response.<span class="property">action</span>))</span><br></pre></td></tr></table></figure>
+
+<h3 id="2-2-坐标映射与执行-ActionHandler"><a href="#2-2-坐标映射与执行-ActionHandler" class="headerlink" title="2.2 坐标映射与执行 (ActionHandler)"></a>2.2 坐标映射与执行 (<code>ActionHandler</code>)</h3><p>模型通常输出的是 0-1000 的归一化坐标（为了适应不同分辨率），<code>ActionHandler</code> 需要将其映射回物理分辨率。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment"># phone_agent/actions/handler.py</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">ActionHandler</span>:</span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">execute</span>(<span class="params">self, action, screen_width, screen_height</span>):</span><br><span class="line">        action_type = action.<span class="title function_ invoke__">get</span>(<span class="string">&quot;action&quot;</span>)</span><br><span class="line"></span><br><span class="line">        <span class="keyword">if</span> action_type == <span class="string">&quot;Tap&quot;</span>:</span><br><span class="line">            <span class="comment"># 坐标换算</span></span><br><span class="line">            x = <span class="built_in">int</span>(action[<span class="string">&quot;element&quot;</span>][<span class="number">0</span>] / <span class="number">1000</span> * screen_width)</span><br><span class="line">            y = <span class="built_in">int</span>(action[<span class="string">&quot;element&quot;</span>][<span class="number">1</span>] / <span class="number">1000</span> * screen_height)</span><br><span class="line">            <span class="comment"># 执行点击</span></span><br><span class="line">            subprocess.<span class="title function_ invoke__">run</span>(<span class="string">f&quot;adb shell input tap <span class="subst">&#123;x&#125;</span> <span class="subst">&#123;y&#125;</span>&quot;</span>)</span><br><span class="line"></span><br><span class="line">        <span class="keyword">elif</span> action_type == <span class="string">&quot;Type&quot;</span>:</span><br><span class="line">            <span class="comment"># 文本输入</span></span><br><span class="line">            <span class="comment"># 注：原生 `input text` 不支持中文，通常需配合专用的 ADB Keyboard 输入法</span></span><br><span class="line">            text = action[<span class="string">&quot;text&quot;</span>]</span><br><span class="line">            <span class="variable language_">self</span>.<span class="property">adb_client</span>.<span class="title function_ invoke__">input_text</span>(text)</span><br></pre></td></tr></table></figure>
+
+<h2 id="三、全流程示例：淘宝比价"><a href="#三、全流程示例：淘宝比价" class="headerlink" title="三、全流程示例：淘宝比价"></a>三、全流程示例：淘宝比价</h2><p>为了更直观地理解，我们看一个真实的 Execution Trace（执行链路）。</p>
+<p><b>任务</b>：在淘宝搜索 iPhone 17，对比前两个商品价格，点击便宜的那个。</p>
+<h3 id="Step-1-桌面-淘宝"><a href="#Step-1-桌面-淘宝" class="headerlink" title="Step 1: 桌面 -&gt; 淘宝"></a>Step 1: 桌面 -&gt; 淘宝</h3><ul>
+<li><b>Input</b>: 桌面截图。</li>
+<li><b>VLM Output</b>:</li>
+</ul>
+<figure class="highlight xml"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">think</span>&gt;</span>当前在桌面，需要打开淘宝。检测到淘宝图标位于屏幕中央。<span class="tag">&lt;/<span class="name">think</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">answer</span>&gt;</span>do(action=&quot;Tap&quot;, element=[450, 800])<span class="tag">&lt;/<span class="name">answer</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><b>Action</b>: <code>adb shell input tap 490 1600</code> (假设分辨率 1080x2000)</li>
+</ul>
+<h3 id="Step-2-首页-搜索页"><a href="#Step-2-首页-搜索页" class="headerlink" title="Step 2: 首页 -&gt; 搜索页"></a>Step 2: 首页 -&gt; 搜索页</h3><ul>
+<li><b>Input</b>: 淘宝首页截图。</li>
+<li><b>VLM Output</b>:</li>
+</ul>
+<figure class="highlight xml"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">think</span>&gt;</span>进入淘宝首页，点击上方搜索栏。<span class="tag">&lt;/<span class="name">think</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">answer</span>&gt;</span>do(action=&quot;Tap&quot;, element=[500, 100])<span class="tag">&lt;/<span class="name">answer</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="Step-3-输入关键词"><a href="#Step-3-输入关键词" class="headerlink" title="Step 3: 输入关键词"></a>Step 3: 输入关键词</h3><ul>
+<li><b>Input</b>: 搜索页截图（软键盘已弹出）。</li>
+<li><b>VLM Output</b>:</li>
+</ul>
+<figure class="highlight xml"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">think</span>&gt;</span>输入框已聚焦，输入商品名称。<span class="tag">&lt;/<span class="name">think</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">answer</span>&gt;</span>do(action=&quot;Type&quot;, text=&quot;iPhone 17&quot;)<span class="tag">&lt;/<span class="name">answer</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><b>Action</b>: <code>adb shell am broadcast -a ADB_INPUT_B64 ...</code></li>
+</ul>
+<h3 id="Step-4-列表页比价-核心逻辑"><a href="#Step-4-列表页比价-核心逻辑" class="headerlink" title="Step 4: 列表页比价 (核心逻辑)"></a>Step 4: 列表页比价 (核心逻辑)</h3><ul>
+<li><b>Input</b>: 搜索结果列表页截图。</li>
+<li><b>VLM Output:</b></li>
+</ul>
+<figure class="highlight xml"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">think</span>&gt;</span></span><br><span class="line">识别到两个商品：</span><br><span class="line">1. 左侧商品价格 5999 (位置 [250, 400])</span><br><span class="line">2. 右侧商品价格 5899 (位置 [750, 400])</span><br><span class="line">逻辑判断：5899 &lt; 5999，应选择右侧商品。</span><br><span class="line"><span class="tag">&lt;/<span class="name">think</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">answer</span>&gt;</span>do(action=&quot;Tap&quot;, element=[750, 400])<span class="tag">&lt;/<span class="name">answer</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p><em>注：这里体现了 VLM 的核心价值 —— OCR 与 逻辑推理 的结合。</em></p>
+<h2 id="五、总结"><a href="#五、总结" class="headerlink" title="五、总结"></a>五、总结</h2><p>Open-AutoGLM 提供了一种<b>去 API 化</b>的自动化思路。它不依赖应用内部接口，完全模拟人类操作，因此具有极强的泛化能力。</p>
+<h3 id="5-1-核心优势"><a href="#5-1-核心优势" class="headerlink" title="5.1 核心优势"></a>5.1 核心优势</h3><ul>
+<li><b>极强的通用性 (Universality)</b>: 只要是给“人”用的 APP，Agent 就能用。无需适配私有协议，无需逆向工程，无需求助 App 开发者开放 API。</li>
+<li><b>跨应用协同 (Cross-App)</b>: 可以轻松完成“从微信复制地址 -&gt; 去高德地图导航 -&gt; 截图发回微信”这种跨 APP 的长链路任务。</li>
+<li><b>冷启动成本低</b>: 对于一个新的 APP，只需要写好 Prompt，几乎不需要编写额外的胶水代码。</li>
+</ul>
+<h3 id="5-2-局限性"><a href="#5-2-局限性" class="headerlink" title="5.2 局限性"></a>5.2 局限性</h3><ol>
+<li><b>延迟高：</b>依赖云端大模型推理，单步操作耗时通常在 2-5 秒，无法处理即时性强的任务（如抢购、游戏）。</li>
+<li><b>精度问题：</b>视觉定位可能存在偏差，对于密集的 UI 元素（如文字链）容易误触。</li>
+<li><b>上下文丢失：</b>对于长流程任务，模型容易“忘记”之前的步骤，需要精细的 PE 来维护状态。</li>
+</ol>
+<h3 id="5-3-应用场景"><a href="#5-3-应用场景" class="headerlink" title="5.3 应用场景"></a>5.3 应用场景</h3><ul>
+<li><b>端侧智能助手</b>: 帮用户处理繁琐的日常操作（如订外卖、打车、发红包）。</li>
+<li><b>自动化测试 (UI Testing)</b>: 相比传统的 Appium 脚本，基于 VLM 的测试更灵活，能适应 UI 改版，甚至能进行“可用性测试”（如判断按钮是否被遮挡）。</li>
+<li><b>RPA (流程自动化)</b>: 企业内部流程的自动化，如自动在各个 APP 间搬运数据、采集竞品价格等。</li>
+</ul>
+</div>
+</article>
+<nav class="adjacent">
+  <a href="/2025/12/18/%E6%96%87%E5%A8%B1-Agents-%E5%AE%9E%E8%B7%B5/">← 文娱 Agents 实践</a>
+  <a href="/2025/11/20/Antigravity-%E4%BD%BF%E7%94%A8%E4%BD%93%E9%AA%8C/">Antigravity 使用体验 →</a>
+</nav>
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>

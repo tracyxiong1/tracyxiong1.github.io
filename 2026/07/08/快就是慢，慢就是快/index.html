@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>快就是慢，慢就是快 · 熊乐写字的地方</title>
+  <meta name="description" content="AI Coding 很容易让人产生一种错觉：和 AI 说几句话，它就能把问题解决掉。">
+  <link rel="icon" href="/favicon.png">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="熊乐写字的地方">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="41" height="41">熊乐写字的地方</a>
+    <nav>
+      <a href="/archives/">归档</a>
+      <a href="/atom.xml">订阅</a>
+      <a target="_blank" rel="noopener" href="https://github.com/tracyxiong1">GitHub</a>
+    </nav>
+  </header>
+  <main><article>
+  <div class="meta">
+  
+  <time datetime="2026-07-08T04:00:00.000Z">2026.07.08</time>
+  
+    <a href="/tags/AI-%E7%BC%96%E7%A8%8B/">AI 编程</a>
+  
+</div>
+
+  <h1>快就是慢，慢就是快</h1>
+  <div class="content"><p>AI Coding 很容易让人产生一种错觉：和 AI 说几句话，它就能把问题解决掉。</p>
+<p>一开始确实很爽。你描述一下需求，AI 很快生成一堆代码；你跑起来验证，发现问题，再反馈给它；它又给你一个新版本。几轮下来，功能大体都有了，进展看起来很快。</p>
+<p>直到某个新问题冒出来，AI 来回改了几次还是不对，最后只能自己接手。</p>
+<p>尴尬出现了：代码是 AI 写的，你需要先读懂它怎么实现、改了哪些地方、为什么这么拆，然后再分析原因、继续修改。原本以为省下的是写代码的时间，最后可能变成了读代码、理解上下文和排查问题的时间。</p>
+<p>落差就出来了：<b>明明写代码变快了，为什么整个开发周期没有明显变短？</b></p>
+<p>问题关键在于<b>上下文不一致</b>：你表达出来的需求和真正的需求，往往有差距，同时 AI 看到的上下文，和真实工程里的隐性上下文之间，也有差距，很多关键判断其实沉淀在工程师经验、组织记忆、系统历史和那些没有写出来的 tradeoff 里。</p>
+<p>如果前期需求没分析清楚，后面就会不断返工；边界没定义清楚，后面就会不停补 case；AI 写得快，人很容易对方案和代码失去控制，如果人只是被动接受结果，没有理解方案和核心实现，后面会非常被动：bugfix 时要重新考古，需求迭代时不知道要改哪些内容，多人协作时遇到合码冲突不知道怎么合。</p>
+<p>所以前面的「快」是把前期必要的澄清与共创步骤跳过了，这部分成本没有消失，转移成了不断的返工以及因掌控力不足带来的高额维护成本，后置的成本就让你感觉慢了。</p>
+<p>我们应该让「AI 开始写代码」这个动作晚一点发生，先做<b>上下文对齐</b>，再进入实现阶段：</p>
+<ul>
+<li>写之前，和 AI 一起梳理需求和边界，明确改动范围和实现方式，列出方案与风险，确保技术方案没有大的问题</li>
+<li>写完后，让 AI 辅助测试、Code Review</li>
+</ul>
+<p><b>人 和 AI 持续履行好各自的职责</b>，通过这些流程，交付质量会更符合预期，可以让原本混沌的 AI Coding 变得更有序、可控。</p>
+<p>更进一步我们可以搭一套 AI Coding Harness，把需求、方案、实现、验证和协作串起来，让思考、判断和验证流程也变快，这样整个研发流程就真的变快了。</p>
+</div>
+</article>
+<nav class="adjacent">
+  <a href="/2026/07/25/Codex-%E5%AE%9E%E6%97%B6%E8%AF%AD%E9%9F%B3%E4%BD%93%E9%AA%8C/">← Codex  实时语音体验</a>
+  <a href="/2026/06/28/%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%8C%96%E6%96%B9%E6%A1%88%E8%A7%A3%E6%9E%90/">浏览器自动化方案解析：协议、工具与 Agent →</a>
+</nav>
+</main>
+  <footer>© 2018–2026 熊乐</footer>
+</body>
+</html>
